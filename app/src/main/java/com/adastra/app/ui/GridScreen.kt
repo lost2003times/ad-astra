@@ -53,7 +53,8 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
-private val CELL = 30.dp
+private val MAX_CELL = 30.dp
+private val MIN_CELL = 17.dp
 private val DAY_COL = 32.dp
 private val SLEEP_COL = 40.dp
 private val HEADER_H = 104.dp
@@ -68,6 +69,12 @@ fun GridScreen(repo: Repository, onOpenDay: (LocalDate) -> Unit) {
     val elapsed = days.count { Stats.counts(data, it, today) }
     val nonZero = days.count { Stats.counts(data, it, today) && Stats.isStep(data, it) }
     val hScroll = rememberScrollState()
+    // Fit every habit column on screen when they can be at least MIN_CELL wide; otherwise scroll.
+    val screen = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+    val fit = (screen - 32.dp - DAY_COL - SLEEP_COL) / habits.size.coerceAtLeast(1)
+    val cell = fit.coerceAtMost(MAX_CELL)
+    val scrolls = fit < MIN_CELL
+    val CELL = if (scrolls) MAX_CELL else cell
     var history by remember { mutableStateOf<Habit?>(null) }
     history?.let { h -> HabitHistory(repo, h) { history = null } }
 
@@ -87,8 +94,8 @@ fun GridScreen(repo: Repository, onOpenDay: (LocalDate) -> Unit) {
             }
         }
         item { SleepChart(data, days, today) }
-        item { Spacer(Modifier.height(16.dp)); GridHeader(habits, hScroll) { history = it } }
-        items(days, key = { it.toString() }) { d -> GridRow(data, habits, d, today, hScroll, onOpenDay) }
+        item { Spacer(Modifier.height(16.dp)); GridHeader(habits, hScroll, CELL, scrolls) { history = it } }
+        items(days, key = { it.toString() }) { d -> GridRow(data, habits, d, today, hScroll, CELL, scrolls, onOpenDay) }
         item { Hint("Tap a day to read its page. Blue marks a rest day.", Modifier.padding(top = 14.dp)) }
     }
 }
@@ -105,10 +112,10 @@ private fun SideLabel(text: String, width: androidx.compose.ui.unit.Dp) {
 }
 
 @Composable
-private fun GridHeader(habits: List<Habit>, hScroll: ScrollState, onHabit: (Habit) -> Unit) {
+private fun GridHeader(habits: List<Habit>, hScroll: ScrollState, CELL: androidx.compose.ui.unit.Dp, scrolls: Boolean, onHabit: (Habit) -> Unit) {
     Row {
         Spacer(Modifier.width(DAY_COL))
-        Row(Modifier.horizontalScroll(hScroll)) {
+        Row(if (scrolls) Modifier.handOffToPager().horizontalScroll(hScroll) else Modifier) {
             habits.forEach { h -> Box(Modifier.clickable { onHabit(h) }) { SideLabel(h.name, CELL) } }
             SideLabel("Sleep", SLEEP_COL)
         }
@@ -118,7 +125,7 @@ private fun GridHeader(habits: List<Habit>, hScroll: ScrollState, onHabit: (Habi
 @Composable
 private fun GridRow(
     data: AppData, habits: List<Habit>, d: LocalDate, today: LocalDate,
-    hScroll: ScrollState, onOpenDay: (LocalDate) -> Unit,
+    hScroll: ScrollState, CELL: androidx.compose.ui.unit.Dp, scrolls: Boolean, onOpenDay: (LocalDate) -> Unit,
 ) {
     val e = data.days[d.toString()]
     val future = d.isAfter(today)
@@ -140,13 +147,13 @@ private fun GridRow(
             fontWeight = if (d == today) FontWeight.Bold else FontWeight.Normal,
             fontSize = 13.sp, style = Numbers,
         )
-        Row(Modifier.horizontalScroll(hScroll)) {
+        Row(if (scrolls) Modifier.handOffToPager().horizontalScroll(hScroll) else Modifier) {
             habits.forEach { h ->
                 val on = e?.done?.contains(h.id) == true
                 Box(
                     Modifier
                         .size(CELL)
-                        .padding(2.dp)
+                        .padding(if (CELL < 24.dp) 1.5.dp else 2.dp)
                         .clip(RoundedCornerShape(3.dp))
                         .background(
                             when {

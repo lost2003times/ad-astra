@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlin.math.floor
+import kotlinx.coroutines.launch
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 
 /**
  * Pages you swipe between. Each page fades and drifts as it goes, following the finger the whole way
@@ -56,6 +58,7 @@ fun SwipePages(state: PagerState, modifier: Modifier = Modifier, content: @Compo
             snapAnimationSpec = spring(dampingRatio = 0.86f, stiffness = 380f),
         ),
     ) { page ->
+        androidx.compose.runtime.CompositionLocalProvider(LocalTabPager provides state) {
         Box(
             Modifier.fillMaxSize().graphicsLayer {
                 val off = (state.currentPage - page) + state.currentPageOffsetFraction
@@ -68,7 +71,53 @@ fun SwipePages(state: PagerState, modifier: Modifier = Modifier, content: @Compo
                 scaleX = s; scaleY = s
             },
         ) { content(page) }
+        }
     }
+}
+
+/** The tab pager, for content inside a page that scrolls sideways itself. */
+val LocalTabPager = androidx.compose.runtime.staticCompositionLocalOf<PagerState?> { null }
+
+/**
+ * For sideways-scrolling content inside a tab (put it before `horizontalScroll`): once the content
+ * has scrolled as far as it goes, the rest of the swipe moves the tabs, and letting go settles on a page.
+ */
+@Composable
+fun Modifier.handOffToPager(): Modifier {
+    val pager = LocalTabPager.current ?: return this
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val conn = remember(pager) {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            private fun moving() = abs(pager.currentPageOffsetFraction) > 0.001f
+            private fun feed(dx: Float): Float = -pager.dispatchRawDelta(-dx)
+
+            override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource) =
+                // While the tabs are part-way turned, they take the swipe first (so turning back works).
+                if (source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput && moving())
+                    androidx.compose.ui.geometry.Offset(feed(available.x), 0f)
+                else androidx.compose.ui.geometry.Offset.Zero
+
+            override fun onPostScroll(
+                consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset,
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+            ) = if (source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput && available.x != 0f)
+                androidx.compose.ui.geometry.Offset(feed(available.x), 0f)
+            else androidx.compose.ui.geometry.Offset.Zero
+
+            override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+                if (!moving()) return androidx.compose.ui.unit.Velocity.Zero
+                val pos = pager.currentPage + pager.currentPageOffsetFraction
+                val target = when {
+                    available.x < -500f -> kotlin.math.ceil(pos)
+                    available.x > 500f -> floor(pos)
+                    else -> kotlin.math.round(pos)
+                }.toInt().coerceIn(0, pager.pageCount - 1)
+                scope.launch { pager.animateScrollToPage(target, animationSpec = spring(dampingRatio = 0.86f, stiffness = 380f)) }
+                return available
+            }
+        }
+    }
+    return this.nestedScroll(conn)
 }
 
 /**

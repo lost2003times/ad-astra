@@ -229,7 +229,7 @@ fun BookStrip(
     onHeading: (Habit) -> Unit, onHold: (Habit) -> Unit, onTap: ((Habit) -> Unit)?,
 ) {
     val scroll = rememberScrollState()
-    Column(Modifier.padding(top = 6.dp).horizontalScroll(scroll)) {
+    Column(Modifier.padding(top = 6.dp).handOffToPager().horizontalScroll(scroll)) {
         Row {
             Spacer(Modifier.width(DAY_COL))
             habits.forEach { h ->
