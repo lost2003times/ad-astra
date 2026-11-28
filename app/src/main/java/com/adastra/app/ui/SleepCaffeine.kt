@@ -201,6 +201,14 @@ private fun TimeRow(label: String, t: LocalTime, onClick: () -> Unit) {
 
 // ---------------------------------------------------------------- caffeine
 
+/** Parts of the day a drink can be logged in, with the hour each one counts as. */
+private val PARTS = listOf("Morning" to 9, "Noon" to 13, "Evening" to 18, "Night" to 22)
+
+private fun partOf(ms: Long): Int {
+    val h = Instant.ofEpochMilli(ms).atZone(zone).hour
+    return when { h < 4 -> 3; h < 12 -> 0; h < 17 -> 1; h < 21 -> 2; else -> 3 }
+}
+
 /** Today's caffeine: drinks with their time, the day's total against 400 mg, and what's left by bedtime. */
 @Composable
 fun CaffeineCard(repo: Repository, data: AppData, date: LocalDate, entry: DayEntry) {
@@ -222,7 +230,7 @@ fun CaffeineCard(repo: Repository, data: AppData, date: LocalDate, entry: DayEnt
                 Text(t?.icon ?: "☕", fontSize = 18.sp, modifier = Modifier.width(30.dp))
                 Column(Modifier.weight(1f)) {
                     Text("${Caffeine.name(d.kind)} · ${d.size}", color = Astra.Text, fontSize = 14.sp)
-                    Text(hm(d.at), color = Astra.Muted, fontSize = 12.sp)
+                    Text(PARTS[partOf(d.at)].first, color = Astra.Muted, fontSize = 12.sp)
                 }
                 Text("${d.mg} mg", color = Astra.Text, fontSize = 14.sp, style = Numbers)
                 Text("  ×", color = Astra.Muted, fontSize = 18.sp, modifier = Modifier.clickable { repo.removeDrink(date, d.id) }.padding(start = 6.dp))
@@ -255,7 +263,7 @@ private fun DrinkSheet(date: LocalDate, onDismiss: () -> Unit, onAdd: (String, S
     var type by remember { mutableStateOf<DrinkType?>(null) }
     var size by remember { mutableIntStateOf(0) }
     var adjust by remember { mutableIntStateOf(0) }
-    var ago by remember { mutableIntStateOf(0) }
+    var part by remember { mutableIntStateOf(partOf(System.currentTimeMillis())) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -292,13 +300,11 @@ private fun DrinkSheet(date: LocalDate, onDismiss: () -> Unit, onAdd: (String, S
                     Round("+") { adjust += 10 }
                 }
                 Spacer(Modifier.height(14.dp))
-                Label("When")
-                Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(0 to "Now", 30 to "30 min ago", 60 to "1 h ago", 120 to "2 h ago").forEach { (m, l) -> Pill2(l, ago == m) { ago = m } }
+                Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PARTS.forEachIndexed { i, (l, _) -> Pill2(l, part == i) { part = i } }
                 }
                 Spacer(Modifier.height(18.dp))
-                val at = if (date == appToday()) System.currentTimeMillis() - ago * 60_000L
-                    else date.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+                val at = date.atTime(PARTS[part].second, 0).atZone(zone).toInstant().toEpochMilli()
                 BigButton("Add $mg mg", Astra.Text, Astra.Bg) { onAdd(t.key, s.label, s.ml, mg, at) }
             }
             Spacer(Modifier.height(24.dp))
