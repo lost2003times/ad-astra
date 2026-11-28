@@ -6,6 +6,46 @@ Ad Astra is a personal Android app for staying consistent without burning out. I
 
 The rule is simple: **never a zero day.** You don't have to do everything. One habit, or a planned rest day, keeps the streak alive. Each day is compared with the day before it, never with a perfect day.
 
+## Screenshots
+
+<p>
+  <img src="docs/screenshots/today.png" width="24%" alt="Today: streak, level, this week and hours">
+  <img src="docs/screenshots/page.png" width="24%" alt="The day's page: habit grid, sleep and caffeine">
+  <img src="docs/screenshots/timer.png" width="24%" alt="Study timer dial">
+  <img src="docs/screenshots/drink.png" width="24%" alt="Adding a drink">
+</p>
+<p>
+  <img src="docs/screenshots/week.png" width="24%" alt="Weekly report card">
+  <img src="docs/screenshots/status.png" width="24%" alt="Level and stats">
+  <img src="docs/screenshots/grid.png" width="24%" alt="Month grid and sleep chart">
+  <img src="docs/screenshots/levelup.png" width="24%" alt="Level-up screen">
+</p>
+
+*Screenshots use made-up demo data.*
+
+## Install
+
+You need an Android phone running Android 8.0 or newer. There's no iPhone version.
+
+1. On the phone, open the [latest release](https://github.com/lost2003times/ad-astra/releases/latest) and download `AdAstra.apk`.
+2. Open the downloaded file. Android asks to allow installs from your browser or Files app the first time: allow it, go back, and tap **Install**.
+3. If Play Protect warns that it doesn't recognise the app, tap **More details**, then **Install anyway**. It warns because the app isn't from the Play Store.
+4. Open Ad Astra. A fresh install starts clean: a few sample habits, no history. Add, rename or delete habits in **Setup**.
+
+The app asks for a few permissions as you use it. All of them are optional:
+
+| Permission | Asked when | What it's for |
+| --- | --- | --- |
+| Notifications | First launch | The evening reminder, the timer countdown, the sleep tracker and the Monday report card |
+| Usage access | Hours tab, "Allow" button | Phone-use numbers in the advice and report card (the same data Digital Wellbeing uses). Nothing leaves the phone |
+| Do Not Disturb access | Hours tab, study timer | Silencing the phone during a study block |
+
+**Updating:** install a newer `AdAstra.apk` over the old one. Your data stays.
+
+**Keep your data safe:** everything is stored only on the phone. Uninstalling the app, clearing its storage or resetting the phone deletes it.
+
+**"App not installed" when updating:** Android only accepts an update signed with the same key as the version already installed. If yours came from somewhere else (for example you built it yourself), uninstall it first. That deletes its data.
+
 ## Features
 
 | Tab | What it does |
