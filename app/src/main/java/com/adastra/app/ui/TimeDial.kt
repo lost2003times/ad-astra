@@ -9,7 +9,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -78,20 +79,31 @@ fun TimeDial(
                     val c = Offset(this.size.width / 2f, this.size.height / 2f)
                     return Math.toDegrees(atan2((p.y - c.y).toDouble(), (p.x - c.x).toDouble())).toFloat()
                 }
-                detectDragGestures(
-                    onDragStart = { p -> last = angle(p); exact.floatValue = current.toFloat() },
-                ) { change, _ ->
-                    change.consume()
-                    val a = angle(change.position)
-                    var d = a - last
-                    if (d > 180f) d -= 360f
-                    if (d < -180f) d += 360f
-                    last = a
-                    exact.floatValue = (exact.floatValue + d / 360f * 60f).coerceIn(0f, max.toFloat())
-                    val snapped = ((exact.floatValue / step).roundToInt() * step).coerceIn(0, max)
-                    if (snapped != current) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        emit(snapped)
+                // A touch on the ring is claimed straight away, so swiping between pages or scrolling
+                // never steals it. A touch in the middle of the dial is left alone.
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val c = Offset(this.size.width / 2f, this.size.height / 2f)
+                    if ((down.position - c).getDistance() < this.size.width * 0.22f) return@awaitEachGesture
+                    down.consume()
+                    last = angle(down.position); exact.floatValue = current.toFloat()
+                    while (true) {
+                        val ev = awaitPointerEvent()
+                        val change = ev.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        if (change.position == change.previousPosition) continue
+                        change.consume()
+                        val a = angle(change.position)
+                        var d = a - last
+                        if (d > 180f) d -= 360f
+                        if (d < -180f) d += 360f
+                        last = a
+                        exact.floatValue = (exact.floatValue + d / 360f * 60f).coerceIn(0f, max.toFloat())
+                        val snapped = ((exact.floatValue / step).roundToInt() * step).coerceIn(0, max)
+                        if (snapped != current) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            emit(snapped)
+                        }
                     }
                 }
             }

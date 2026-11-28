@@ -221,7 +221,7 @@ fun CaffeineCard(repo: Repository, data: AppData, date: LocalDate, entry: DayEnt
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(t?.icon ?: "☕", fontSize = 18.sp, modifier = Modifier.width(30.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("${t?.name ?: d.kind} · ${d.size}", color = Astra.Text, fontSize = 14.sp)
+                    Text("${Caffeine.name(d.kind)} · ${d.size}", color = Astra.Text, fontSize = 14.sp)
                     Text(hm(d.at), color = Astra.Muted, fontSize = 12.sp)
                 }
                 Text("${d.mg} mg", color = Astra.Text, fontSize = 14.sp, style = Numbers)
@@ -265,16 +265,18 @@ private fun DrinkSheet(date: LocalDate, onDismiss: () -> Unit, onAdd: (String, S
             Label("What did you drink?")
             FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Caffeine.drinks.forEach { t ->
-                    Pill2("${t.icon} ${t.name}", type == t) { type = t; size = (t.sizes.size - 1) / 2; adjust = 0 }
+                    Pill2("${t.icon} ${t.name}", type == t) { type = t; size = if (t.key == "monster") 3 else 0; adjust = 0 }
                 }
             }
             type?.let { t ->
+                if (t.sizes.size > 1) {
                 Spacer(Modifier.height(18.dp))
-                Label("Size")
+                Label(if (t.key == "monster" || t.key == "redbull") "Can size" else "Size")
                 FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     t.sizes.forEachIndexed { i, s ->
                         Pill2(if (s.ml > 0 && !s.label.contains("ml")) "${s.label} · ${s.ml} ml" else s.label, size == i) { size = i; adjust = 0 }
                     }
+                }
                 }
                 val s = t.sizes[size]
                 val mg = (s.mg + adjust).coerceAtLeast(0)
@@ -282,7 +284,10 @@ private fun DrinkSheet(date: LocalDate, onDismiss: () -> Unit, onAdd: (String, S
                     Round("−") { adjust -= 10 }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("$mg mg", color = Astra.Text, fontSize = 40.sp, style = Score)
-                        Text(if (adjust == 0) "typical for this size" else "adjusted", color = Astra.Muted, fontSize = 12.sp)
+                        Text(
+                            if (adjust != 0) "adjusted" else if (t.key == "milk_coffee") "a normal cup of milk coffee" else "typical for this size",
+                            color = Astra.Muted, fontSize = 12.sp,
+                        )
                     }
                     Round("+") { adjust += 10 }
                 }

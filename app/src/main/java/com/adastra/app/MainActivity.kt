@@ -60,6 +60,7 @@ import com.adastra.app.ui.WordsScreen
 import com.adastra.app.ui.HoursScreen
 import androidx.compose.material.icons.filled.Star
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     /** A tab a notification asked to open (consumed once shown). */
@@ -98,9 +99,10 @@ enum class Tab(val label: String, val icon: ImageVector) {
 
 @Composable
 fun AppRoot(repo: Repository, news: NewsRepository, requestedTab: String?, onTabOpened: () -> Unit) {
-    var tab by rememberSaveable { mutableStateOf(Tab.Today) }
+    val pager = androidx.compose.foundation.pager.rememberPagerState { Tab.entries.size }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(requestedTab) {
-        Tab.entries.firstOrNull { it.name == requestedTab }?.let { tab = it }
+        Tab.entries.firstOrNull { it.name == requestedTab }?.let { pager.scrollToPage(it.ordinal) }
         if (requestedTab != null) onTabOpened()
     }
     // A past day opened from the Grid as a read-only page (null = none open).
@@ -119,28 +121,13 @@ fun AppRoot(repo: Repository, news: NewsRepository, requestedTab: String?, onTab
         Scaffold(
             containerColor = Color.Transparent,
             bottomBar = {
-                Column {
-                HorizontalDivider(color = Astra.Line)
-                NavigationBar(containerColor = Astra.Bg, tonalElevation = 0.dp) {
-                    Tab.entries.forEach { t ->
-                        NavigationBarItem(
-                            selected = tab == t,
-                            onClick = {
-                                openDay = null
-                                tab = t
-                            },
-                            icon = { Icon(t.icon, contentDescription = t.label) },
-                            label = { Text(t.label) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Astra.Text,
-                                selectedTextColor = Astra.Text,
-                                indicatorColor = Astra.Surface,
-                                unselectedIconColor = Astra.Muted,
-                                unselectedTextColor = Astra.Muted,
-                            ),
+                com.adastra.app.ui.StretchTabBar(pager, Tab.entries.map { it.label to it.icon }) { i ->
+                    openDay = null
+                    scope.launch {
+                        pager.animateScrollToPage(
+                            i, animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 260f),
                         )
                     }
-                }
                 }
             },
         ) { pad ->
@@ -149,8 +136,8 @@ fun AppRoot(repo: Repository, news: NewsRepository, requestedTab: String?, onTab
                 if (day != null) {
                     DayPagesScreen(repo, LocalDate.parse(day)) { openDay = null }
                 } else {
-                    PageTurner(tab, order = { it.ordinal }) { t ->
-                        when (t) {
+                    com.adastra.app.ui.SwipePages(pager) { page ->
+                        when (Tab.entries[page]) {
                             Tab.Today -> TodayScreen(repo)
                             Tab.Hours -> HoursScreen(repo)
                             Tab.News -> NewsScreen(news)

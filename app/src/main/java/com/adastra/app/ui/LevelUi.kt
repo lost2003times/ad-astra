@@ -96,7 +96,7 @@ fun LevelBar(data: AppData) {
             }
             BrushBar(s.intoLevel / s.levelSize.toFloat(), Astra.Signal, Modifier.padding(top = 6.dp), height = 7.dp)
             Text(
-                "${s.intoLevel} / ${s.levelSize} XP · quests ${s.quests.count { it.done }}/${s.quests.size}",
+                "${s.intoLevel} / ${s.levelSize} XP · ${s.levelSize - s.intoLevel} to level ${s.level + 1}",
                 color = Astra.Muted, fontSize = 11.sp, style = Numbers, modifier = Modifier.padding(top = 3.dp),
             )
         }
@@ -104,7 +104,7 @@ fun LevelBar(data: AppData) {
     if (open) StatusDialog(s) { open = false }
 }
 
-/** The full status page: level, rank ladder, stats, today's quests and where today's XP came from. */
+/** The full status page: level, rank ladder, stats and where today's XP came from. */
 @Composable
 fun StatusDialog(s: LevelState, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -130,28 +130,6 @@ fun StatusDialog(s: LevelState, onClose: () -> Unit) {
                 Text("${s.totalXp} XP in all", color = Astra.Muted, fontSize = 12.sp, style = Numbers)
             }
             s.nextRank?.let { Hint("Rank ${it.letter} · ${it.title} at level ${it.from}.", Modifier.padding(top = 6.dp)) }
-
-            Spacer(Modifier.height(22.dp))
-            Row(verticalAlignment = Alignment.Bottom) {
-                Label("Daily quests", Modifier.weight(1f))
-                Text("all done: +${Level.QUEST_BONUS} XP", color = Astra.Signal, fontSize = 12.sp)
-            }
-            Card(Modifier.padding(top = 8.dp)) {
-                s.quests.forEachIndexed { i, q ->
-                    if (i > 0) HorizontalDivider(color = Astra.Line.copy(alpha = 0.5f))
-                    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier.size(22.dp).clip(RoundedCornerShape(4.dp))
-                                .background(if (q.done) Astra.Signal else Color.Transparent)
-                                .border(1.5.dp, if (q.done) Astra.Signal else Astra.Line, RoundedCornerShape(4.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) { if (q.done) Text("✓", color = Astra.Bg, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
-                        Spacer(Modifier.width(12.dp))
-                        Text(q.name, color = if (q.done) Astra.Muted else Astra.Text, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                        Text(q.progress, color = Astra.Muted, fontSize = 13.sp, style = Numbers)
-                    }
-                }
-            }
 
             Spacer(Modifier.height(22.dp))
             Label("Stats")
@@ -188,7 +166,7 @@ fun StatusDialog(s: LevelState, onClose: () -> Unit) {
             Card(Modifier.padding(top = 8.dp)) {
                 listOf(
                     "1 min of study" to "1", "1 min of shift" to "½", "Each habit" to "20", "A day without a zero" to "25",
-                    "Rest day" to "10", "Sleep 7 to 9½ h" to "30", "Memorable note" to "10", "All daily quests" to "${Level.QUEST_BONUS}",
+                    "Rest day" to "10", "Sleep 7 to 9½ h" to "30", "Memorable note" to "10",
                 ).forEach { (a, b) ->
                     Row(Modifier.padding(vertical = 3.dp)) {
                         Text(a, color = Astra.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))

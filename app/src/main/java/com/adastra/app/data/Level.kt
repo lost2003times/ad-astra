@@ -4,11 +4,9 @@ import java.time.LocalDate
 
 /**
  * The level system. Everything you log earns XP, worked out from your whole history (so nothing can
- * drift out of step): study and shift time, habits, days without a zero, good sleep, and daily quests.
+ * drift out of step): study and shift time, habits, days without a zero, good sleep and notes.
  */
 data class Rank(val letter: String, val title: String, val from: Int)
-
-data class Quest(val name: String, val done: Boolean, val progress: String, val xp: Int)
 
 data class StatLine(val key: String, val name: String, val value: Int, val about: String)
 
@@ -21,7 +19,6 @@ data class LevelState(
     val nextRank: Rank?,
     val todayXp: Int,
     val todayLines: List<Pair<String, Int>>,
-    val quests: List<Quest>,
     val stats: List<StatLine>,
 )
 
@@ -34,8 +31,6 @@ object Level {
         Rank("A", "Elite", 50),
         Rank("S", "Ascendant", 75),
     )
-
-    const val QUEST_BONUS = 100
 
     /** XP needed to go from [level] to the next one. */
     fun size(level: Int) = 200 + 50 * (level - 1)
@@ -68,28 +63,7 @@ object Level {
             }
             if (e.note.isNotBlank()) lines += "Memorable note" to 10
         }
-        val q = quests(d, date)
-        if (q.isNotEmpty() && q.all { it.done }) lines += "All daily quests" to QUEST_BONUS
         return lines
-    }
-
-    /** Today's quests. Study and habits scale with your goals; sleep and caffeine keep you in shape. */
-    fun quests(d: AppData, date: LocalDate): List<Quest> {
-        val e = d.days[date.toString()]
-        val habits = d.habits.filter { !it.archived && hourKind(it) == null }
-        val studyGoal = ((d.goals.studyWeek * 60 / 7 + 29) / 30 * 30).coerceAtLeast(30)     // rounded up to ½ h
-        val study = dayMinutes(d, KIND_STUDY, date)
-        val habitGoal = ((habits.size + 1) / 2).coerceAtLeast(1)                          // half of them
-        val ticks = e?.done?.count { id -> habits.any { it.id == id } } ?: 0
-        val sleep = e?.sleep
-        val mg = e?.drinks?.sumOf { it.mg } ?: 0
-        return listOf(
-            Quest("Study ${fmtDuration(studyGoal / 60f)}", study >= studyGoal, "${fmtDuration(study / 60f)} / ${fmtDuration(studyGoal / 60f)}", 0),
-            Quest("Tick $habitGoal habits", ticks >= habitGoal, "$ticks / $habitGoal", 0),
-            Quest("Sleep 7 h or more", (sleep ?: 0f) >= 7f, sleep?.let { "${fmtHours(it)} h" } ?: "not logged", 0),
-            Quest("Caffeine under ${Caffeine.DAILY_LIMIT} mg", mg <= Caffeine.DAILY_LIMIT && e != null && e.isStep, "$mg mg", 0),
-            Quest("Write something memorable", !e?.note.isNullOrBlank(), if (e?.note.isNullOrBlank()) "not yet" else "done", 0),
-        )
     }
 
     fun state(d: AppData, today: LocalDate = appToday()): LevelState {
@@ -125,7 +99,7 @@ object Level {
         )
         return LevelState(
             level, total, left, size(level), rank, ranks.firstOrNull { it.from > level },
-            todayLines.sumOf { it.second }, todayLines, quests(d, today), stats,
+            todayLines.sumOf { it.second }, todayLines, stats,
         )
     }
 }
