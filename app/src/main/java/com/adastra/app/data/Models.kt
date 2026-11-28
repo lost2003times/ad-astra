@@ -17,10 +17,17 @@ data class DayEntry(
     val rest: Boolean = false,        // intentional rest counts as a step
     val sleep: Float? = null,         // hours slept the night before
     val note: String = "",            // one line about the day
+    val bed: Long? = null,            // sleep tracker: went to bed (epoch millis)
+    val wake: Long? = null,           // sleep tracker: woke up
+    val drinks: List<Drink> = emptyList(),
 ) {
     /** "Never a zero": any habit ticked, or a conscious rest day. */
     val isStep: Boolean get() = done.isNotEmpty() || rest
 }
+
+/** A caffeinated drink: [kind] is a key from the drink list, [mg] what it was logged as. */
+@Serializable
+data class Drink(val id: String, val kind: String, val size: String, val ml: Int, val mg: Int, val at: Long)
 
 @Serializable
 data class Word(
@@ -79,6 +86,8 @@ data class AppData(
     val timer: RunningTimer? = null,
     val focusRuns: List<FocusRun> = emptyList(),
     val goals: Goals = Goals(),
+    val sleepingSince: Long? = null,               // set while the sleep tracker is running
+    val seenLevel: Int = 0,                        // last level shown, for the level-up screen
 )
 
 object Defaults {

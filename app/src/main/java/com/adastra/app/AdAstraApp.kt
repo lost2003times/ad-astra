@@ -33,5 +33,9 @@ class AdAstraApp : Application() {
         CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
             repo.data.map { it.timer }.distinctUntilChanged().collect { TimerNotice.sync(this@AdAstraApp, it) }
         }
+        com.adastra.app.notify.SleepNotice.createChannel(this)
+        CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
+            repo.data.map { it.sleepingSince }.distinctUntilChanged().collect { com.adastra.app.notify.SleepNotice.sync(this@AdAstraApp, it) }
+        }
     }
 }

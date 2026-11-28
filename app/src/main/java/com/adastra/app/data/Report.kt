@@ -83,6 +83,25 @@ object Report {
             (if (study > 0f) ", about one every ${fmtLen((study * 60 / breaks.size).roundToInt())} of study." else ".")
         if (shift > 0f) insights += "Shift: ${fmtDuration(shift)} of ${g.shiftWeek} h."
         sleep?.let { insights += "Slept ${fmtHours(it)} h a night on average." }
+        // Caffeine: daily average, heavy days, and how late drinks line up with the next night's sleep.
+        val entries = keys.mapNotNull { d.days[it] }
+        val caffDays = entries.filter { it.drinks.isNotEmpty() }
+        var lateCaffeine = 0
+        if (caffDays.isNotEmpty()) {
+            val zone = java.time.ZoneId.systemDefault()
+            val avg = caffDays.sumOf { e -> e.drinks.sumOf { it.mg } } / caffDays.size
+            val over = caffDays.count { e -> e.drinks.sumOf { it.mg } > Caffeine.DAILY_LIMIT }
+            lateCaffeine = caffDays.count { e -> e.drinks.any { java.time.Instant.ofEpochMilli(it.at).atZone(zone).hour >= 15 } }
+            insights += "Caffeine: $avg mg a day on the days you had some" + (if (over > 0) ", over ${Caffeine.DAILY_LIMIT} mg on $over ${plural(over, "day")}." else ".")
+            val after = caffDays.filter { e -> e.drinks.any { java.time.Instant.ofEpochMilli(it.at).atZone(zone).hour >= 15 } }
+                .mapNotNull { e -> d.days[LocalDate.parse(e.date).plusDays(1).toString()]?.sleep }
+            val clean = entries.filter { e -> e.drinks.none { java.time.Instant.ofEpochMilli(it.at).atZone(zone).hour >= 15 } }
+                .mapNotNull { e -> d.days[LocalDate.parse(e.date).plusDays(1).toString()]?.sleep }
+            if (after.size >= 2 && clean.size >= 2) {
+                val a = after.average().toFloat(); val c = clean.average().toFloat()
+                if (c - a >= 0.4f) insights += "After caffeine past 3 PM you slept ${fmtHours(a)} h, against ${fmtHours(c)} h on other nights."
+            }
+        }
         if (phone != null) {
             val per = phone.dailyAvg
             var line = "Phone: ${fmtLen(per.roundToInt())} a day"
@@ -111,6 +130,7 @@ object Report {
         if (blocks.size >= 2 && avgBlock < 30) improve += "Blocks average ${avgBlock} min. Try 50 minutes on, 10 minutes off."
         if (longest >= 100 && breaks.isEmpty()) improve += "Long blocks with no break. A 5–10 minute break every hour keeps focus up."
         if (study > 0f && breakMin > study * 60 * 0.3f) improve += "Breaks came to ${(breakMin / (study * 60) * 100).roundToInt()}% of study time. Keep each one to 10 minutes."
+        if (lateCaffeine >= 2) improve += "Caffeine after 3 PM on $lateCaffeine days. With a 5-hour half-life, a 4 PM coffee is still half there at 9 PM."
         if (sleep != null && sleep < 7f) improve += "Sleep averaged ${fmtHours(sleep)} h. Aim for 7 or more; it shows up in focus."
         if (phone != null) {
             val dist = phone.distractingMinutes / phone.days

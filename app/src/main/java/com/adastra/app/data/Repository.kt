@@ -197,6 +197,50 @@ class Repository(private val file: File) {
         return d.copy(days = d.days + (s.date to e.copy(done = e.done + habit.id)))
     }
 
+    // ---- sleep tracker ----
+    fun goToSleep() = update { it.copy(sleepingSince = System.currentTimeMillis()) }
+
+    fun cancelSleep() = update { it.copy(sleepingSince = null) }
+
+    /**
+     * Ends the night and logs it on the day you woke up. A second sleep the same day (a nap)
+     * adds to that day's total. Under 15 minutes is treated as a mistap and dropped.
+     * Returns the hours logged, or null.
+     */
+    fun wakeUp(): Float? {
+        val from = _data.value.sleepingSince ?: return null
+        val to = System.currentTimeMillis()
+        val hours = (to - from) / 3_600_000f
+        if (hours < 0.25f) { cancelSleep(); return null }
+        val date = java.time.Instant.ofEpochMilli(to).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        update { d ->
+            val key = date.toString()
+            val e = d.days[key] ?: DayEntry(key)
+            val tracked = e.wake != null && e.sleep != null
+            val total = ((if (tracked) e.sleep!! else 0f) + hours).coerceAtMost(20f)
+            d.copy(
+                sleepingSince = null,
+                days = d.days + (key to e.copy(sleep = total, bed = if (tracked) e.bed else from, wake = to)),
+            )
+        }
+        return hours
+    }
+
+    /** Sets a night by its bed and wake times (to fix or fill in a night). */
+    fun setNight(date: LocalDate, bed: Long, wake: Long) = updateDay(date) {
+        it.copy(bed = bed, wake = wake, sleep = ((wake - bed) / 3_600_000f).coerceIn(0f, 20f))
+    }
+
+    fun clearNight(date: LocalDate) = updateDay(date) { it.copy(bed = null, wake = null, sleep = null) }
+
+    // ---- caffeine ----
+    fun addDrink(date: LocalDate, kind: String, size: String, ml: Int, mg: Int, at: Long = System.currentTimeMillis()) =
+        updateDay(date) { it.copy(drinks = it.drinks + Drink(UUID.randomUUID().toString(), kind, size, ml, mg, at)) }
+
+    fun removeDrink(date: LocalDate, id: String) = updateDay(date) { e -> e.copy(drinks = e.drinks.filterNot { it.id == id }) }
+
+    fun setSeenLevel(level: Int) = update { it.copy(seenLevel = level) }
+
     // ---- focus & settings ----
     fun setFocus(weekStart: LocalDate, text: String) = update { it.copy(focus = it.focus + (weekStart.toString() to text)) }
     fun updateSettings(f: (Settings) -> Settings) = update { it.copy(settings = f(it.settings)) }

@@ -100,6 +100,7 @@ fun TodayScreen(repo: Repository) {
                 warn = !entry.isStep,
             )
         }
+        item { LevelBar(data) }
         item { WeekSeals(data, today) }
         item {
             Card {
@@ -118,6 +119,7 @@ fun TodayScreen(repo: Repository) {
         item { Quote(data.words, today) }
         item { Spacer(Modifier.height(16.dp)) }
     }
+    LevelUpWatcher(repo, data)
 }
 
 @Composable
@@ -210,23 +212,8 @@ fun DayEditor(repo: Repository, date: LocalDate, entry: DayEntry, habits: List<H
         }
         Hint("A planned recovery day counts as a step.", Modifier.padding(top = 4.dp))
 
-        Card {
-            Row {
-                Label("Sleep last night", Modifier.weight(1f))
-                Text(entry.sleep?.let { "${fmtHours(it)} h" } ?: "not logged", color = Astra.Text, fontSize = 14.sp, style = Numbers)
-            }
-            Slider(
-                value = entry.sleep ?: 7f,
-                onValueChange = { repo.setSleep(date, (it * 2).roundToInt() / 2f) },
-                valueRange = 3f..12f,
-                steps = 17,
-                colors = SliderDefaults.colors(thumbColor = Astra.Ink, activeTrackColor = Astra.Ink, inactiveTrackColor = Astra.Line),
-            )
-            if (entry.sleep != null) Text(
-                "Clear", color = Astra.Muted, fontSize = 13.sp,
-                modifier = Modifier.clickable { repo.setSleep(date, null) },
-            )
-        }
+        SleepCard(repo, data, date, entry)
+        CaffeineCard(repo, data, date, entry)
         NoteSection(repo, date, entry.note)
     }
 }

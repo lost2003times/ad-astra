@@ -58,6 +58,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".notify.SleepReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".notify.BootReceiver"
             android:exported="true">
             <intent-filter>
