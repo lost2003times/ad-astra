@@ -8,6 +8,11 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
@@ -33,9 +38,42 @@ object Focus {
     fun dndSettingsIntent(): Intent =
         Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-    fun start(ctx: Context, minutes: Int, kind: String = KIND_STUDY) {
+    /** Starts a new study block, or a stand-alone break, of [minutes]. */
+    fun start(ctx: Context, minutes: Int, kind: String = KIND_STUDY) =
+        begin(ctx, minutes * 60_000L, kind, planned = minutes, breaks = 0, studyLeft = null)
+
+    /**
+     * Break lengths follow a pattern set by how long the study block is: a longer break, then a
+     * short one, and so on. Under 50 min every break is 5; up to 2 h it's 10, 5, 10, 5;
+     * longer blocks get 15, 5, 15, 5.
+     */
+    fun breakLength(planned: Int, taken: Int): Int {
+        val long = when { planned < 50 -> 5; planned <= 120 -> 10; else -> 15 }
+        return if (taken % 2 == 0) long else 5
+    }
+
+    private fun plannedOf(t: RunningTimer): Int =
+        t.planned.takeIf { it > 0 } ?: (((t.end ?: t.start) - t.start) / 60_000).toInt()
+
+    /** The break the running study block would get next, in minutes. */
+    fun nextBreak(t: RunningTimer): Int = breakLength(plannedOf(t), t.breaks)
+
+    /** Pauses the study block for a break; the study timer picks up where it left off afterwards. */
+    fun takeBreak(ctx: Context) {
         val app = ctx.applicationContext as AdAstraApp
-        if (app.repo.data.value.timer != null) end(ctx, completed = false)
+        val t = app.repo.data.value.timer ?: return
+        val stop = t.end ?: return
+        if (t.kind != KIND_STUDY) return
+        val left = (stop - System.currentTimeMillis()).coerceAtLeast(0)
+        val mins = nextBreak(t)
+        end(ctx, completed = false)              // logs the study so far, sound back on
+        if (left < 60_000) return                // under a minute left: nothing to come back to
+        begin(ctx, mins * 60_000L, KIND_BREAK, plannedOf(t), t.breaks + 1, studyLeft = left)
+    }
+
+    private fun begin(ctx: Context, ms: Long, kind: String, planned: Int, breaks: Int, studyLeft: Long?) {
+        val app = ctx.applicationContext as AdAstraApp
+        if (app.repo.data.value.timer != null) end(ctx, completed = false, resume = false)
         val nm = ctx.getSystemService(NotificationManager::class.java)
         var prev = 0
         // Only study goes quiet; a break keeps sound on.
@@ -44,12 +82,15 @@ object Focus {
             // Priority-only follows your own Do Not Disturb exceptions (alarms, starred contacts).
             nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
         }
-        val t = app.repo.startFocus(minutes, prev, kind)
+        val t = app.repo.startFocus(ms, prev, kind, planned, breaks, studyLeft)
         scheduleEnd(ctx, t.end ?: return)
     }
 
-    /** Ends the focus block: sound back on, the alarm cancelled, the block recorded. */
-    fun end(ctx: Context, completed: Boolean) {
+    /**
+     * Ends the focus block: sound back on, the alarm cancelled, the block recorded. A break taken
+     * mid-study hands back to the study timer (unless [resume] is false), whether it ran out or not.
+     */
+    fun end(ctx: Context, completed: Boolean, resume: Boolean = true) {
         val app = ctx.applicationContext as AdAstraApp
         val t = app.repo.data.value.timer ?: return
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -58,7 +99,21 @@ object Focus {
         ) nm.setInterruptionFilter(t.prevFilter)
         ctx.getSystemService(AlarmManager::class.java).cancel(endIntent(ctx))
         val minutes = app.repo.endFocus()
-        if (completed && minutes > 0) notifyDone(ctx, t, minutes)
+        if (completed) buzz(ctx)
+        val left = t.studyLeft
+        val back = resume && t.kind == KIND_BREAK && left != null && left >= 60_000
+        if (completed && minutes > 0) notifyDone(ctx, t, minutes, back)
+        if (back && left != null) begin(ctx, left, KIND_STUDY, t.planned, t.breaks, studyLeft = null)
+    }
+
+    /** A vibration only, no sound: made for libraries. Uses the alarm usage so silent mode doesn't swallow it. */
+    fun buzz(ctx: Context) {
+        val v: Vibrator = if (Build.VERSION.SDK_INT >= 31) ctx.getSystemService(VibratorManager::class.java).defaultVibrator
+        else @Suppress("DEPRECATION") ctx.getSystemService(Vibrator::class.java)
+        if (!v.hasVibrator()) return
+        val effect = VibrationEffect.createWaveform(longArrayOf(0, 350, 180, 350, 180, 700), -1)
+        if (Build.VERSION.SDK_INT >= 33) v.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+        else @Suppress("DEPRECATION") v.vibrate(effect, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
     }
 
     /** After a restart: finish a block that ran out while the phone was off, or re-arm its alarm. */
@@ -82,7 +137,7 @@ object Focus {
     }
 
     @SuppressLint("MissingPermission")
-    private fun notifyDone(ctx: Context, t: RunningTimer, minutes: Int) {
+    private fun notifyDone(ctx: Context, t: RunningTimer, minutes: Int, back: Boolean) {
         val nm = NotificationManagerCompat.from(ctx)
         if (!nm.areNotificationsEnabled()) return
         if (t.kind == KIND_BREAK) {
@@ -91,7 +146,10 @@ object Focus {
                 NotificationCompat.Builder(ctx, TimerNotice.CHANNEL_DONE)
                     .setSmallIcon(R.drawable.ic_star)
                     .setContentTitle("Break's over")
-                    .setContentText("${minutes} min done. Back to it.")
+                    .setContentText(
+                        if (back) "${minutes} min done. Study timer is running again: ${fmtLeft(t.studyLeft ?: 0)} to go."
+                        else "${minutes} min done. Back to it.",
+                    )
                     .setContentIntent(TimerNotice.openHours(ctx))
                     .setAutoCancel(true)
                     .build(),
@@ -103,7 +161,7 @@ object Focus {
             NotificationCompat.Builder(ctx, TimerNotice.CHANNEL_DONE)
                 .setSmallIcon(R.drawable.ic_star)
                 .setContentTitle("Study block done: ${fmtDuration(minutes / 60f)}")
-                .setContentText("Logged to Study. Sound is back on.")
+                .setContentText("Logged to Study. Do Not Disturb is off.")
                 .setContentIntent(TimerNotice.openHours(ctx))
                 .setAutoCancel(true)
                 .build(),
@@ -114,7 +172,7 @@ object Focus {
 /** The ongoing countdown notification while a focus block runs. */
 object TimerNotice {
     private const val CHANNEL = "timer"
-    const val CHANNEL_DONE = "focus_done"
+    const val CHANNEL_DONE = "focus_done_quiet"   // no sound: the app vibrates itself
     private const val ID = 21
 
     fun createChannel(ctx: Context) {
@@ -123,8 +181,11 @@ object TimerNotice {
             description = "The countdown while a study block runs"
             setShowBadge(false)
         })
-        nm.createNotificationChannel(NotificationChannel(CHANNEL_DONE, "Study block done", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "When a study block ends and sound comes back"
+        nm.deleteNotificationChannel("focus_done")   // the old one, which made a sound
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_DONE, "Timer done", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = "When a study block or break ends. Silent: the phone vibrates instead"
+            setSound(null, null)
+            enableVibration(false)
             // Must be allowed through Do Not Disturb so the end is never missed.
             setBypassDnd(true)
         })
@@ -150,7 +211,13 @@ object TimerNotice {
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_star)
             .setContentTitle(if (timer.kind == KIND_BREAK) "On a break" else "Studying · phone on Do Not Disturb")
-            .setContentText(if (timer.kind == KIND_BREAK) "You'll get a nudge when it's over." else "Sound comes back when the timer ends.")
+            .setContentText(
+                when {
+                    timer.kind != KIND_BREAK -> "The phone vibrates when the timer ends."
+                    timer.studyLeft != null -> "Study picks up again after: ${fmtLeft(timer.studyLeft)} to go."
+                    else -> "The phone vibrates when it's over."
+                },
+            )
             .setWhen(timer.end)
             .setUsesChronometer(true)
             .setChronometerCountDown(true)
@@ -158,10 +225,16 @@ object TimerNotice {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openHours(ctx))
-            .addAction(0, "End now", stop)
+            .addAction(0, if (timer.kind == KIND_BREAK && timer.studyLeft != null) "Back to study" else "End now", stop)
             .build()
         nm.notify(ID, n)
     }
+}
+
+/** "1 h 05" or "47 min". */
+fun fmtLeft(ms: Long): String {
+    val m = ((ms + 59_999) / 60_000).toInt()
+    return if (m >= 60) "%d h %02d".format(m / 60, m % 60) else "$m min"
 }
 
 class FocusReceiver : BroadcastReceiver() {

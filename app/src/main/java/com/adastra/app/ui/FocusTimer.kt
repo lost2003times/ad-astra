@@ -72,12 +72,12 @@ fun FocusBlock(d: AppData, now: Long, ctx: Context, dnd: Boolean) {
         Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(14.dp)).background(Astra.Surface).padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (t != null) Running(t.kind, t.start, t.end!!, now, ctx) else Setup(ctx, dnd)
+        if (t != null) Running(t, t.kind, t.start, t.end!!, now, ctx) else Setup(ctx, dnd)
     }
 }
 
 @Composable
-private fun Running(kind: String, start: Long, end: Long, now: Long, ctx: Context) {
+private fun Running(t: com.adastra.app.data.RunningTimer, kind: String, start: Long, end: Long, now: Long, ctx: Context) {
     val isBreak = kind == KIND_BREAK
     val color = if (isBreak) Astra.Rest else Astra.Signal
     val total = (end - start).coerceAtLeast(1)
@@ -100,7 +100,15 @@ private fun Running(kind: String, start: Long, end: Long, now: Long, ctx: Contex
     val spin by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(if (isBreak) 30_000 else 60_000, easing = LinearEasing)), label = "spin")
     val pulse by inf.animateFloat(0.55f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "pulse")
 
-    Label(if (isBreak) "Break · sound on" else "Studying · phone on Do Not Disturb", color = if (isBreak) Astra.Muted else Astra.Signal)
+    val after = t.studyLeft
+    Label(
+        when {
+            !isBreak -> "Studying · phone on Do Not Disturb"
+            after != null -> "Break · then ${com.adastra.app.notify.fmtLeft(after)} more study"
+            else -> "Break"
+        },
+        color = if (isBreak) Astra.Muted else Astra.Signal,
+    )
     Box(Modifier.size(270.dp).padding(top = 8.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = 14.dp.toPx()
@@ -159,8 +167,13 @@ private fun Running(kind: String, start: Long, end: Long, now: Long, ctx: Contex
     }
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Pill("End now", false, Astra.Text) { Focus.end(ctx, completed = false) }
-        if (!isBreak) Pill("Take a break", false, Astra.Text) { Focus.start(ctx, 10, KIND_BREAK) }
+        if (isBreak && after != null) {
+            Pill("Back to study", false, Astra.Text) { Focus.end(ctx, completed = false) }
+            Pill("Stop for today", false, Astra.Text) { Focus.end(ctx, completed = false, resume = false) }
+        } else {
+            Pill("End now", false, Astra.Text) { Focus.end(ctx, completed = false) }
+            if (!isBreak) Pill("${Focus.nextBreak(t)} min break", false, Astra.Text) { Focus.takeBreak(ctx) }
+        }
     }
 }
 
@@ -183,7 +196,7 @@ private fun Setup(ctx: Context, dnd: Boolean) {
             Pill("$m min", false, Astra.Rest, Modifier.weight(1f)) { Focus.start(ctx, m, KIND_BREAK) }
         }
     }
-    Hint("A break keeps sound on and tells you when it's time to get back to it.", Modifier.padding(top = 6.dp))
+    Hint("The phone vibrates when a break or study block ends. No sound.", Modifier.padding(top = 6.dp))
 
     if (!dnd) {
         Hint("To silence the phone, Android needs you to allow Do Not Disturb access for Ad Astra once.", Modifier.padding(top = 12.dp))

@@ -60,7 +60,15 @@ data class Session(
 
 /** A study focus block in progress. [end] is when it runs out; [prevFilter] is the Do Not Disturb state to restore. */
 @Serializable
-data class RunningTimer(val kind: String, val start: Long, val end: Long? = null, val prevFilter: Int = 0)
+data class RunningTimer(
+    val kind: String,
+    val start: Long,
+    val end: Long? = null,
+    val prevFilter: Int = 0,
+    val planned: Int = 0,          // minutes the study block was set for (sets the break lengths)
+    val breaks: Int = 0,           // breaks taken in this block so far
+    val studyLeft: Long? = null,   // on a break taken mid-block: study time still to go, in ms
+)
 
 /** A finished focus block, used to see phone use while studying. */
 @Serializable
