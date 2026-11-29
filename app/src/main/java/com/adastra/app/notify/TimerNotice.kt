@@ -43,20 +43,21 @@ object Focus {
         begin(ctx, minutes * 60_000L, kind, planned = minutes, breaks = 0, studyLeft = null)
 
     /**
-     * Break lengths follow a pattern set by how long the study block is: a longer break, then a
-     * short one, and so on. Under 50 min every break is 5; up to 2 h it's 10, 5, 10, 5;
-     * longer blocks get 15, 5, 15, 5.
+     * The break you've earned, from how long you've studied since the last one (or since starting):
+     * under 45 min gets 5, under 2 h gets 10, 2 h or more gets 15.
      */
-    fun breakLength(planned: Int, taken: Int): Int {
-        val long = when { planned < 50 -> 5; planned <= 120 -> 10; else -> 15 }
-        return if (taken % 2 == 0) long else 5
+    fun breakLength(studiedMin: Long): Int = when {
+        studiedMin < 45 -> 5
+        studiedMin < 120 -> 10
+        else -> 15
     }
 
     private fun plannedOf(t: RunningTimer): Int =
         t.planned.takeIf { it > 0 } ?: (((t.end ?: t.start) - t.start) / 60_000).toInt()
 
-    /** The break the running study block would get next, in minutes. */
-    fun nextBreak(t: RunningTimer): Int = breakLength(plannedOf(t), t.breaks)
+    /** The break the running study block would get now, in minutes. Each resume starts a new timer, so start is the last break. */
+    fun nextBreak(t: RunningTimer, now: Long = System.currentTimeMillis()): Int =
+        breakLength(((now - t.start) / 60_000).coerceAtLeast(0))
 
     /** Pauses the study block for a break; the study timer picks up where it left off afterwards. */
     fun takeBreak(ctx: Context) {

@@ -172,7 +172,7 @@ private fun Running(t: com.adastra.app.data.RunningTimer, kind: String, start: L
             Pill("Stop for today", false, Astra.Text) { Focus.end(ctx, completed = false, resume = false) }
         } else {
             Pill("End now", false, Astra.Text) { Focus.end(ctx, completed = false) }
-            if (!isBreak) Pill("${Focus.nextBreak(t)} min break", false, Astra.Text) { Focus.takeBreak(ctx) }
+            if (!isBreak) Pill("${Focus.nextBreak(t, now)} min break", false, Astra.Text) { Focus.takeBreak(ctx) }
         }
     }
 }
