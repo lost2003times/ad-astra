@@ -39,8 +39,10 @@ object Focus {
         Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     /** Starts a new study block, or a stand-alone break, of [minutes]. */
-    fun start(ctx: Context, minutes: Int, kind: String = KIND_STUDY) =
-        begin(ctx, minutes * 60_000L, kind, planned = minutes, breaks = 0, studyLeft = null)
+    fun start(ctx: Context, minutes: Int, kind: String = KIND_STUDY, lunch: Boolean = false) =
+        begin(ctx, minutes * 60_000L, kind, planned = minutes, breaks = 0, studyLeft = null, lunch = lunch)
+
+    const val LUNCH_MIN = 30
 
     /**
      * The break you've earned, from how long you've studied since the last one (or since starting):
@@ -60,19 +62,19 @@ object Focus {
         breakLength(((now - t.start) / 60_000).coerceAtLeast(0))
 
     /** Pauses the study block for a break; the study timer picks up where it left off afterwards. */
-    fun takeBreak(ctx: Context) {
+    fun takeBreak(ctx: Context, lunch: Boolean = false) {
         val app = ctx.applicationContext as AdAstraApp
         val t = app.repo.data.value.timer ?: return
         val stop = t.end ?: return
         if (t.kind != KIND_STUDY) return
         val left = (stop - System.currentTimeMillis()).coerceAtLeast(0)
-        val mins = nextBreak(t)
+        val mins = if (lunch) LUNCH_MIN else nextBreak(t)
         end(ctx, completed = false)              // logs the study so far, sound back on
         if (left < 60_000) return                // under a minute left: nothing to come back to
-        begin(ctx, mins * 60_000L, KIND_BREAK, plannedOf(t), t.breaks + 1, studyLeft = left)
+        begin(ctx, mins * 60_000L, KIND_BREAK, plannedOf(t), t.breaks + 1, studyLeft = left, lunch = lunch)
     }
 
-    private fun begin(ctx: Context, ms: Long, kind: String, planned: Int, breaks: Int, studyLeft: Long?) {
+    private fun begin(ctx: Context, ms: Long, kind: String, planned: Int, breaks: Int, studyLeft: Long?, lunch: Boolean = false) {
         val app = ctx.applicationContext as AdAstraApp
         if (app.repo.data.value.timer != null) end(ctx, completed = false, resume = false)
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -83,7 +85,7 @@ object Focus {
             // Priority-only follows your own Do Not Disturb exceptions (alarms, starred contacts).
             nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
         }
-        val t = app.repo.startFocus(ms, prev, kind, planned, breaks, studyLeft)
+        val t = app.repo.startFocus(ms, prev, kind, planned, breaks, studyLeft, lunch)
         scheduleEnd(ctx, t.end ?: return)
     }
 
@@ -146,7 +148,7 @@ object Focus {
                 22,
                 NotificationCompat.Builder(ctx, TimerNotice.CHANNEL_DONE)
                     .setSmallIcon(R.drawable.ic_star)
-                    .setContentTitle("Break's over")
+                    .setContentTitle(if (t.lunch) "Lunch is over" else "Break's over")
                     .setContentText(
                         if (back) "${minutes} min done. Study timer is running again: ${fmtLeft(t.studyLeft ?: 0)} to go."
                         else "${minutes} min done. Back to it.",
@@ -211,7 +213,7 @@ object TimerNotice {
         )
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_star)
-            .setContentTitle(if (timer.kind == KIND_BREAK) "On a break" else "Studying · phone on Do Not Disturb")
+            .setContentTitle(if (timer.kind != KIND_BREAK) "Studying · phone on Do Not Disturb" else if (timer.lunch) "Lunch break" else "On a break")
             .setContentText(
                 when {
                     timer.kind != KIND_BREAK -> "The phone vibrates when the timer ends."

@@ -104,8 +104,8 @@ private fun Running(t: com.adastra.app.data.RunningTimer, kind: String, start: L
     Label(
         when {
             !isBreak -> "Studying · phone on Do Not Disturb"
-            after != null -> "Break · then ${com.adastra.app.notify.fmtLeft(after)} more study"
-            else -> "Break"
+            after != null -> "${if (t.lunch) "Lunch" else "Break"} · then ${com.adastra.app.notify.fmtLeft(after)} more study"
+            else -> if (t.lunch) "Lunch" else "Break"
         },
         color = if (isBreak) Astra.Muted else Astra.Signal,
     )
@@ -161,18 +161,21 @@ private fun Running(t: com.adastra.app.data.RunningTimer, kind: String, start: L
                     .clip(RoundedCornerShape(12.dp)).background(color),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(if (isBreak) "REST" else "FOCUS", color = Astra.Bg, fontSize = 24.sp, letterSpacing = 3.sp, style = Score)
+                Text(if (t.lunch) "LUNCH" else if (isBreak) "REST" else "FOCUS", color = Astra.Bg, fontSize = 24.sp, letterSpacing = 3.sp, style = Score)
             }
         }
     }
     Spacer(Modifier.height(8.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (isBreak && after != null) {
             Pill("Back to study", false, Astra.Text) { Focus.end(ctx, completed = false) }
             Pill("Stop for today", false, Astra.Text) { Focus.end(ctx, completed = false, resume = false) }
         } else {
             Pill("End now", false, Astra.Text) { Focus.end(ctx, completed = false) }
-            if (!isBreak) Pill("${Focus.nextBreak(t, now)} min break", false, Astra.Text) { Focus.takeBreak(ctx) }
+            if (!isBreak) {
+                Pill("${Focus.nextBreak(t, now)} min break", false, Astra.Text) { Focus.takeBreak(ctx) }
+                Pill("Lunch", false, Astra.Text) { Focus.takeBreak(ctx, lunch = true) }
+            }
         }
     }
 }
@@ -195,8 +198,9 @@ private fun Setup(ctx: Context, dnd: Boolean) {
         listOf(5, 10, 15).forEach { m ->
             Pill("$m min", false, Astra.Rest, Modifier.weight(1f)) { Focus.start(ctx, m, KIND_BREAK) }
         }
+        Pill("Lunch", false, Astra.Rest, Modifier.weight(1f)) { Focus.start(ctx, Focus.LUNCH_MIN, KIND_BREAK, lunch = true) }
     }
-    Hint("The phone vibrates when a break or study block ends. No sound.", Modifier.padding(top = 6.dp))
+    Hint("Lunch is 30 min. The phone vibrates when a break or study block ends. No sound.", Modifier.padding(top = 6.dp))
 
     if (!dnd) {
         Hint("To silence the phone, Android needs you to allow Do Not Disturb access for Ad Astra once.", Modifier.padding(top = 12.dp))

@@ -68,6 +68,7 @@ data class RunningTimer(
     val planned: Int = 0,          // minutes the study block was set for (sets the break lengths)
     val breaks: Int = 0,           // breaks taken in this block so far
     val studyLeft: Long? = null,   // on a break taken mid-block: study time still to go, in ms
+    val lunch: Boolean = false,    // the break is a lunch break
 )
 
 /** A finished focus block, used to see phone use while studying. */

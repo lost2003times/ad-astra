@@ -125,9 +125,9 @@ class Repository(private val file: File) {
     fun discardTimer() = update { it.copy(timer = null) }
 
     /** Starts a focus block (study or break) that runs for [ms]. */
-    fun startFocus(ms: Long, prevFilter: Int, kind: String, planned: Int, breaks: Int, studyLeft: Long?): RunningTimer {
+    fun startFocus(ms: Long, prevFilter: Int, kind: String, planned: Int, breaks: Int, studyLeft: Long?, lunch: Boolean = false): RunningTimer {
         val now = System.currentTimeMillis()
-        val t = RunningTimer(kind, now, now + ms, prevFilter, planned, breaks, studyLeft)
+        val t = RunningTimer(kind, now, now + ms, prevFilter, planned, breaks, studyLeft, lunch)
         update { it.copy(timer = t) }
         return t
     }
