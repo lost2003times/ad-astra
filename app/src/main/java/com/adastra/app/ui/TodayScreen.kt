@@ -105,7 +105,11 @@ fun TodayScreen(repo: Repository) {
         item { PlanGlance(data) }
         item {
             Card {
-                ScoreLine("Study", h.weekStudy, h.weekStudyGoal, Astra.Ink)
+                // Study hours stay hidden mid-week; the Plan tab unlocks them when the week closes.
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text("Study", color = Astra.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text("hidden until Saturday night", color = Astra.Muted, fontSize = 14.sp)
+                }
                 Spacer(Modifier.height(12.dp))
                 ScoreLine("Shift", h.weekShift, h.weekShiftGoal, Astra.Signal)
             }

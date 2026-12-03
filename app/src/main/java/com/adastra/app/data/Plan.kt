@@ -8,38 +8,39 @@ data class PlanPhase(val name: String, val weeks: IntRange, val dates: String, v
 
 data class PlanTask(val id: String, val text: String)
 
-/** A plan week runs Thursday to Wednesday and is due Wednesday at 11 PM. */
-data class PlanWeek(val n: Int, val start: LocalDate, val catchUp: Boolean, val tasks: List<PlanTask>) {
-    val end: LocalDate get() = start.plusDays(6)
-}
+/** A plan week runs Sunday to Saturday and is due Saturday at 11 PM (week 1 runs Thu 3 Dec to Sat 12 Dec). */
+data class PlanWeek(val n: Int, val start: LocalDate, val end: LocalDate, val catchUp: Boolean, val tasks: List<PlanTask>)
 
 /** Shipped = every task ticked and a proof link saved. Ticked = ticked, but no proof yet. */
 enum class WeekStatus { SHIPPED, TICKED, OWED, NOW, AHEAD }
 
 /**
- * The AppSec year: 52 weeks from Thursday 3 Dec 2026 to Wednesday 1 Dec 2027.
+ * The AppSec year: 52 weeks from Thursday 3 Dec 2026 to Saturday 4 Dec 2027. Weeks run Sunday to Saturday;
+ * the first one is long, from Thursday 3 Dec to Saturday 12 Dec.
  * Tasks are fixed text; what's ticked and the proof links live in [AppData.planDone] and [AppData.planProof].
  * Task ids are "w<week>.<index>", so don't reorder a week's tasks once people have ticked them.
  */
 object Plan {
     val START: LocalDate = LocalDate.of(2026, 12, 3)
+    /** Sunday that week 2 starts on; every later week starts 7 days after the one before. */
+    val WEEK2: LocalDate = LocalDate.of(2026, 12, 13)
     const val WEEKS = 52
 
     val phases = listOf(
         PlanPhase(
-            "Break it and fix it", 1..13, "3 Dec – 3 Mar",
+            "Break it and fix it", 1..13, "3 Dec – 6 Mar",
             "Core labs written up with fixes, a Semgrep rule, a code review report, Stamp 1G applied for, one OWASP Dublin meetup",
         ),
         PlanPhase(
-            "Certify and ship", 14..26, "4 Mar – 2 Jun",
-            "BSCP sat, Flagship A public, a threat model, CV and profiles ready by 2 June, applications already going out",
+            "Certify and ship", 14..26, "7 Mar – 5 Jun",
+            "BSCP sat, Flagship A public, a threat model, CV and profiles ready by 5 June, applications already going out",
         ),
         PlanPhase(
-            "The AI edge", 27..39, "3 Jun – 1 Sep",
+            "The AI edge", 27..39, "6 Jun – 4 Sep",
             "Flagship B public with real accuracy numbers, talk proposed, about 60 applications sent",
         ),
         PlanPhase(
-            "Proof and the offer", 40..52, "2 Sep – 1 Dec",
+            "Proof and the offer", 40..52, "5 Sep – 4 Dec",
             "A real-world finding or upstream PR, a talk, 3 mock interviews, an offer or final rounds",
         ),
     )
@@ -55,6 +56,7 @@ object Plan {
         1 to listOf(
             "Practicum: cover sheet added and submitted",
             "SQL injection labs (Apprentice + Practitioner)",
+            "Root cause + fix added to all 18 SQL injection write-ups",
             "Public write-up repo live on GitHub",
             "Semgrep on OWASP Juice Shop: 10 findings triaged, true or false positive",
             "10 Irish AppSec postings read, every skill listed",
@@ -277,9 +279,11 @@ object Plan {
     }
 
     val weeks: List<PlanWeek> = (1..WEEKS).map { n ->
+        val start = if (n == 1) START else WEEK2.plusWeeks((n - 2).toLong())
         PlanWeek(
             n = n,
-            start = START.plusWeeks((n - 1).toLong()),
+            start = start,
+            end = if (n == 1) WEEK2.minusDays(1) else start.plusDays(6),
             catchUp = n in catchUp,
             tasks = (tasks[n].orEmpty() + standing(n)).mapIndexed { i, t -> PlanTask("w$n.$i", t) },
         )
@@ -289,7 +293,7 @@ object Plan {
 
     /** The plan week a day falls in (1 before the start, 52 after the end). */
     fun weekOf(date: LocalDate): Int =
-        if (date.isBefore(START)) 1 else (ChronoUnit.DAYS.between(START, date) / 7 + 1).toInt().coerceIn(1, WEEKS)
+        if (date.isBefore(WEEK2)) 1 else (ChronoUnit.DAYS.between(WEEK2, date) / 7 + 2).toInt().coerceIn(1, WEEKS)
 
     fun phaseOf(n: Int): PlanPhase = phases.firstOrNull { n in it.weeks } ?: phases.last()
 
@@ -310,6 +314,24 @@ object Plan {
         }
     }
 
+    /** A phase is crowned when all 13 of its weeks are shipped (every task ticked, proof saved). */
+    fun crowned(d: AppData, p: PlanPhase): Boolean =
+        weeks.filter { it.n in p.weeks }.all { it.tasks.all { t -> t.id in d.planDone } && proof(d, it.n).isNotBlank() }
+
+    /** Minutes worked (study sessions) on each day of a plan week, first day first. */
+    fun dayMinutes(d: AppData, w: PlanWeek): List<Pair<LocalDate, Int>> {
+        val days = generateSequence(w.start) { it.plusDays(1) }.takeWhile { !it.isAfter(w.end) }.toList()
+        val byDay = d.sessions.filter { it.kind == KIND_STUDY }.groupBy { it.date }
+        return days.map { day -> day to (byDay[day.toString()]?.sumOf { it.minutes } ?: 0) }
+    }
+
+    fun minutes(d: AppData, w: PlanWeek): Int = dayMinutes(d, w).sumOf { it.second }
+
+    fun sessions(d: AppData, w: PlanWeek): Int {
+        val from = w.start.toString(); val to = w.end.toString()
+        return d.sessions.count { it.kind == KIND_STUDY && it.date >= from && it.date <= to }
+    }
+
     /** Rule 3: tasks from earlier weeks that aren't ticked yet. They don't disappear. */
     fun owed(d: AppData, current: Int): List<Pair<PlanWeek, PlanTask>> =
         weeks.filter { it.n < current }.flatMap { w -> w.tasks.filter { it.id !in d.planDone }.map { w to it } }
@@ -325,7 +347,7 @@ object Plan {
         "Nothing disappears. Unfinished tasks carry into next week, and next week doesn't shrink.",
         "Two misses in a row: we cut scope together, on purpose. Never by drifting.",
         "Every 8th week is a catch-up week. No new topics.",
-        "One evening a week is fully off. Saturday after the shift.",
+        "One evening a week is fully off: Thursday, after the long shift.",
         "Every write-up includes the fix: the bug, how you found it, the vulnerable code, the patched code.",
     )
 
@@ -333,7 +355,7 @@ object Plan {
     val cant = listOf(
         "Stuck" to "Try 45 minutes. Read the hint or solution, then redo the lab from scratch tomorrow with no notes. That counts.",
         "Tired" to "Do the minimum: 25 minutes on the task, then decide. Skipping the 25 minutes is the only real failure.",
-        "No time" to "Say so before Wednesday. The task carries over. Twice in a row and we cut scope.",
+        "No time" to "Say so before Saturday. The task carries over. Twice in a row and we cut scope.",
         "Scared" to "Split it in half and do the first half today. Hard is the point.",
     )
 }
