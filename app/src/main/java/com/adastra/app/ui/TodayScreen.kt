@@ -263,7 +263,8 @@ fun BookStrip(
                 }
                 habits.forEach { h ->
                     val kind = hourKind(h)
-                    val hours = kind?.let { dayMinutes(data, it, day) / 60f } ?: 0f
+                    val hours = kind?.takeUnless { it == com.adastra.app.data.KIND_STUDY && com.adastra.app.data.Plan.isHidden(day) }
+                        ?.let { dayMinutes(data, it, day) / 60f } ?: 0f
                     BookCell(
                         on = h.id in e.done,
                         hours = if (kind != null && hours > 0f) hours else null,

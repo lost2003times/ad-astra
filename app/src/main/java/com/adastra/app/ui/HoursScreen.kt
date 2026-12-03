@@ -86,7 +86,10 @@ private val ShiftColor = Astra.Signal
 
 @Composable
 fun HoursScreen(repo: Repository) {
-    val data by repo.data.collectAsStateWithLifecycle()
+    val raw by repo.data.collectAsStateWithLifecycle()
+    // This plan week's study stays hidden until Saturday 11 PM.
+    val data = remember(raw) { com.adastra.app.data.Plan.withoutHiddenStudy(raw) }
+    val unlocks = remember(raw) { com.adastra.app.data.Plan.unlocksOn() }
     val ctx = LocalContext.current
 
     val h = remember(data) { Hours.summary(data) }
@@ -114,6 +117,12 @@ fun HoursScreen(repo: Repository) {
             ScreenTitle("Hours", "${h.yearGoal} hours of study in a year") {
                 IconButton(onClick = { goals = true }) { Icon(Icons.Filled.Edit, "Goals", tint = Astra.Muted) }
             }
+        }
+        if (unlocks != null) item {
+            Text(
+                "This week's study is hidden until ${unlocks.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM"))}, 11 PM.",
+                color = Astra.Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp),
+            )
         }
         item { YearBlock(h) }
         item { WeekBlock(h) }

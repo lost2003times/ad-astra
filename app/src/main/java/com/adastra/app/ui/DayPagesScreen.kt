@@ -228,11 +228,12 @@ private fun DayPage(repo: Repository, data: AppData, date: LocalDate, editing: B
             }
         }
 
-        val study = dayMinutes(data, KIND_STUDY, date) / 60f
+        val studyHidden = com.adastra.app.data.Plan.isHidden(date)
+        val study = if (studyHidden) 0f else dayMinutes(data, KIND_STUDY, date) / 60f
         val shift = dayMinutes(data, KIND_SHIFT, date) / 60f
         Card {
             Row {
-                DayStat("Study", if (study > 0) fmtDuration(study) else "–", Astra.Text, Modifier.weight(1f))
+                DayStat("Study", if (studyHidden) "hidden" else if (study > 0) fmtDuration(study) else "–", Astra.Text, Modifier.weight(1f))
                 DayStat("Shift", if (shift > 0) fmtDuration(shift) else "–", Astra.Signal, Modifier.weight(1f))
                 DayStat("Sleep", e?.sleep?.let { "${fmtHours(it)} h" } ?: "–", Astra.Text, Modifier.weight(1f))
             }

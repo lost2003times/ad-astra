@@ -52,7 +52,7 @@ object WeeklyReport {
         if (!nm.areNotificationsEnabled()) return
         val data = (ctx.applicationContext as AdAstraApp).repo.data.value
         val today = appToday()
-        val r = Report.build(data, Stats.weekStart(today).minusWeeks(1), today)
+        val r = Report.build(com.adastra.app.data.Plan.withoutHiddenStudy(data), Stats.weekStart(today).minusWeeks(1), today)
         val open = PendingIntent.getActivity(
             ctx, 11,
             Intent(ctx, MainActivity::class.java)

@@ -1,6 +1,7 @@
 package com.adastra.app.data
 
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
 /** A 13-week stretch of the AppSec year, ending at a gate that has to be passed before the next one. */
@@ -294,6 +295,28 @@ object Plan {
     /** The plan week a day falls in (1 before the start, 52 after the end). */
     fun weekOf(date: LocalDate): Int =
         if (date.isBefore(WEEK2)) 1 else (ChronoUnit.DAYS.between(WEEK2, date) / 7 + 2).toInt().coerceIn(1, WEEKS)
+
+    /**
+     * Study logged in the plan week that's still open stays hidden everywhere until the week closes,
+     * Saturday at 11 PM. Returns the first hidden day, or null when nothing is hidden.
+     */
+    fun hiddenFrom(now: LocalDateTime = LocalDateTime.now()): LocalDate? {
+        val day = now.toLocalDate()
+        if (day.isBefore(START)) return null
+        val w = week(weekOf(day))
+        return if (now.isBefore(w.end.atTime(23, 0))) w.start else null
+    }
+
+    /** When the hidden hours unlock, for the note on screens that hide them. */
+    fun unlocksOn(): LocalDate? = hiddenFrom()?.let { week(weekOf(it)).end }
+
+    fun isHidden(date: LocalDate, from: LocalDate? = hiddenFrom()): Boolean = from != null && !date.isBefore(from)
+
+    /** The data with the hidden study sessions left out, for screens that show hours. Shifts stay. */
+    fun withoutHiddenStudy(d: AppData): AppData {
+        val from = hiddenFrom()?.toString() ?: return d
+        return d.copy(sessions = d.sessions.filterNot { it.kind == KIND_STUDY && it.date >= from })
+    }
 
     fun phaseOf(n: Int): PlanPhase = phases.firstOrNull { n in it.weeks } ?: phases.last()
 
