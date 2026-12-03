@@ -35,7 +35,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -98,7 +97,7 @@ private val Harbour = Color(0xFF3E474D)
 
 /**
  * The AppSec plan as islands. Each week is an island: every task you finish raises its share of
- * dots, from the middle out. Ship the week (all tasks + a proof link) and a star rises over it.
+ * dots, from the middle out. Tick every task and a star rises over it.
  * Finish a phase's 13 islands for a small crown; all 52 for the big one. Hours are logged by the
  * work button but stay hidden until the week closes on Saturday at 11 PM.
  */
@@ -126,7 +125,6 @@ fun PlanScreen(repo: Repository) {
                     Text(
                         when {
                             shipped -> "Island raised."
-                            done == total -> "Almost. Add the proof."
                             done == 0 -> "Open sea."
                             else -> "Land is rising."
                         },
@@ -204,22 +202,6 @@ fun PlanScreen(repo: Repository) {
             }
         }
         item {
-            var link by remember(shown) { mutableStateOf(Plan.proof(data, shown)) }
-            Column(Modifier.padding(horizontal = 20.dp)) {
-                Section("Proof") {
-                    Hint("A repo, commit or write-up link. No link, no star.", Modifier.padding(bottom = 8.dp))
-                    OutlinedTextField(
-                        value = link,
-                        onValueChange = { link = it; repo.setPlanProof(shown, it) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        placeholder = { Text("github.com/you/appsec-writeups", color = Astra.Muted) },
-                        colors = fieldColors(),
-                    )
-                }
-            }
-        }
-        item {
             Column(Modifier.padding(horizontal = 20.dp)) {
                 Section("Hours") { HoursBlock(data, week, current) }
             }
@@ -258,7 +240,7 @@ fun PlanScreen(repo: Repository) {
                 ) {
                     Text("The rules", color = Astra.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
-                    Text(if (showRules) "Hide" else "Show all 7", color = Astra.Muted, fontSize = 14.sp)
+                    Text(if (showRules) "Hide" else "Show all ${Plan.rules.size}", color = Astra.Muted, fontSize = 14.sp)
                 }
                 if (showRules) Plan.rules.forEachIndexed { i, r -> Point("${i + 1}. $r") }
             }
@@ -410,17 +392,14 @@ private fun WorkPill(working: Boolean, onClick: () -> Unit) {
 /** One plain sentence about where the week stands. */
 private fun coachLine(d: AppData, week: PlanWeek, done: Int, total: Int, owedCount: Int, today: LocalDate, current: Int): String {
     val left = total - done
-    val proof = Plan.proof(d, week.n).isNotBlank()
     if (week.n > current) return "Opens ${week.start.format(weekdayDayMonth)}. Getting ahead is allowed."
     if (week.n < current) return when {
-        left == 0 && proof -> "Raised, with proof. A star stands over it."
-        left == 0 -> "Every task ticked, but no proof was saved, so no star."
+        left == 0 -> "Raised. A star stands over it."
         else -> "$left still owed from this week. It doesn't disappear."
     }
     val daysLeft = ChronoUnit.DAYS.between(today, week.end).toInt()
     return when {
         owedCount > 0 -> "You owe $owedCount from earlier weeks. Clear those first."
-        left == 0 && !proof -> "All ticked. Add the proof link and the star rises."
         left == 0 && week.catchUp -> "Caught up. Rest now: it's part of the plan."
         left == 0 -> "Island raised. Stop here, guilt-free."
         daysLeft <= 0 -> "Due tonight at 11 PM. $left left."

@@ -198,7 +198,6 @@ class Repository(private val file: File) {
         d.copy(planDone = if (id in d.planDone) d.planDone - id else d.planDone + id)
     }
 
-    fun setPlanProof(week: Int, link: String) = update { d -> d.copy(planProof = d.planProof + ("w$week" to link)) }
 
     /** The Plan tab's work button: on now, off later, like the sleep tracker. */
     fun startWork() = update { if (it.workingSince != null) it else it.copy(workingSince = System.currentTimeMillis()) }

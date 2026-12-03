@@ -84,7 +84,6 @@ data class AppData(
     val sleepingSince: Long? = null,               // set while the sleep tracker is running
     val seenLevel: Int = 0,                        // last level shown, for the level-up screen
     val planDone: Set<String> = emptySet(),        // AppSec plan task ids ticked ("w3.1")
-    val planProof: Map<String, String> = emptyMap(), // plan week ("w3") -> proof link
     val workingSince: Long? = null,                // set while the Plan tab's work button is on
 )
 

@@ -11,13 +11,13 @@ data class PlanTask(val id: String, val text: String)
 /** A plan week runs Sunday to Saturday and is due Saturday at 11 PM (week 1 runs Thu 3 Dec to Sat 12 Dec). */
 data class PlanWeek(val n: Int, val start: LocalDate, val end: LocalDate, val catchUp: Boolean, val tasks: List<PlanTask>)
 
-/** Shipped = every task ticked and a proof link saved. Ticked = ticked, but no proof yet. */
-enum class WeekStatus { SHIPPED, TICKED, OWED, NOW, AHEAD }
+/** Shipped = every task ticked. */
+enum class WeekStatus { SHIPPED, OWED, NOW, AHEAD }
 
 /**
  * The AppSec year: 52 weeks from Thursday 3 Dec 2026 to Saturday 4 Dec 2027. Weeks run Sunday to Saturday;
  * the first one is long, from Thursday 3 Dec to Saturday 12 Dec.
- * Tasks are fixed text; what's ticked and the proof links live in [AppData.planDone] and [AppData.planProof].
+ * Tasks are fixed text; what's ticked lives in [AppData.planDone].
  * Task ids are "w<week>.<index>", so don't reorder a week's tasks once people have ticked them.
  */
 object Plan {
@@ -299,24 +299,21 @@ object Plan {
 
     fun phaseNumber(n: Int): Int = phases.indexOf(phaseOf(n)) + 1
 
-    fun proof(d: AppData, n: Int): String = d.planProof["w$n"].orEmpty()
-
     fun done(d: AppData, w: PlanWeek): Int = w.tasks.count { it.id in d.planDone }
 
     fun status(d: AppData, w: PlanWeek, current: Int): WeekStatus {
         val all = w.tasks.all { it.id in d.planDone }
         return when {
-            all && proof(d, w.n).isNotBlank() -> WeekStatus.SHIPPED
-            all -> WeekStatus.TICKED
+            all -> WeekStatus.SHIPPED
             w.n < current -> WeekStatus.OWED
             w.n == current -> WeekStatus.NOW
             else -> WeekStatus.AHEAD
         }
     }
 
-    /** A phase is crowned when all 13 of its weeks are shipped (every task ticked, proof saved). */
+    /** A phase is crowned when all 13 of its weeks are shipped (every task ticked). */
     fun crowned(d: AppData, p: PlanPhase): Boolean =
-        weeks.filter { it.n in p.weeks }.all { it.tasks.all { t -> t.id in d.planDone } && proof(d, it.n).isNotBlank() }
+        weeks.filter { it.n in p.weeks }.all { it.tasks.all { t -> t.id in d.planDone } }
 
     /** Minutes worked (study sessions) on each day of a plan week, first day first. */
     fun dayMinutes(d: AppData, w: PlanWeek): List<Pair<LocalDate, Int>> {
@@ -342,7 +339,6 @@ object Plan {
             "Skip the games, Tkinter, data science and styling days."
 
     val rules = listOf(
-        "Proof or it didn't happen. Every week ends with a link. No link, not done.",
         "Tasks, not hours. Finish early, stop early, guilt-free.",
         "Nothing disappears. Unfinished tasks carry into next week, and next week doesn't shrink.",
         "Two misses in a row: we cut scope together, on purpose. Never by drifting.",
