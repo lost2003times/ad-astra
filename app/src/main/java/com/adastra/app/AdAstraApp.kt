@@ -5,7 +5,6 @@ import com.adastra.app.data.Repository
 import com.adastra.app.news.NewsRepository
 import com.adastra.app.notify.NewsAlarm
 import com.adastra.app.notify.Reminder
-import com.adastra.app.notify.TimerNotice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,13 +25,11 @@ class AdAstraApp : Application() {
         news = NewsRepository(File(filesDir, "news.json"))
         Reminder.createChannel(this)
         NewsAlarm.createChannel(this)
-        TimerNotice.createChannel(this)
-        com.adastra.app.notify.WeeklyReport.createChannel(this)
-        com.adastra.app.notify.Focus.resume(this)
-        // Keep the running-timer notification in step with the data, however the timer changes.
-        CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
-            repo.data.map { it.timer }.distinctUntilChanged().collect { TimerNotice.sync(this@AdAstraApp, it) }
+        // The study timer is gone: drop its notification channels.
+        getSystemService(android.app.NotificationManager::class.java).apply {
+            listOf("timer", "focus_done", "focus_done_quiet").forEach { deleteNotificationChannel(it) }
         }
+        com.adastra.app.notify.WeeklyReport.createChannel(this)
         com.adastra.app.notify.SleepNotice.createChannel(this)
         CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
             repo.data.map { it.sleepingSince }.distinctUntilChanged().collect { com.adastra.app.notify.SleepNotice.sync(this@AdAstraApp, it) }

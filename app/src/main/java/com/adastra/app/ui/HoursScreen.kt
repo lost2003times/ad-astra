@@ -70,7 +70,6 @@ import com.adastra.app.data.Session
 import com.adastra.app.data.appToday
 import com.adastra.app.data.fmtDuration
 import com.adastra.app.usage.Advisor
-import com.adastra.app.notify.Focus
 import com.adastra.app.usage.PhoneUsage
 import com.adastra.app.usage.UsageReport
 import kotlinx.coroutines.Dispatchers
@@ -90,19 +89,12 @@ fun HoursScreen(repo: Repository) {
     val data by repo.data.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
 
-    // A live clock while a timer runs.
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(data.timer) {
-        while (data.timer != null) { now = System.currentTimeMillis(); delay(1000) }
-        now = System.currentTimeMillis()
-    }
-    val h = remember(data, now / 60_000) { Hours.summary(data, now = now) }
+    val h = remember(data) { Hours.summary(data) }
 
     // Phone usage: re-read whenever the screen comes back (e.g. after granting access).
     var resumed by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumed++ }
     val access = remember(resumed) { PhoneUsage.hasAccess(ctx) }
-    val dnd = remember(resumed) { Focus.hasDndAccess(ctx) }
     val usage by produceState<Pair<UsageReport, UsageReport>?>(null, resumed, access, data.sessions.size) {
         value = if (!access) null else withContext(Dispatchers.Default) {
             runCatching { readUsage(ctx, data) }.getOrNull()
@@ -123,7 +115,6 @@ fun HoursScreen(repo: Repository) {
                 IconButton(onClick = { goals = true }) { Icon(Icons.Filled.Edit, "Goals", tint = Astra.Muted) }
             }
         }
-        item { FocusBlock(data, now, ctx, dnd) }
         item { YearBlock(h) }
         item { WeekBlock(h) }
         if (advice.wins.isNotEmpty()) item { AdviceCard("What's working", advice.wins, Astra.Ink) }
@@ -157,8 +148,7 @@ fun HoursScreen(repo: Repository) {
 private fun readUsage(ctx: android.content.Context, d: AppData): Pair<UsageReport, UsageReport> {
     val zone = ZoneId.systemDefault()
     val nowMs = System.currentTimeMillis()
-    val study = d.focusRuns.map { it.start to it.end } +
-        listOfNotNull(d.timer?.let { it.start to minOf(nowMs, it.end ?: nowMs) })
+    val study = d.focusRuns.map { it.start to it.end }   // study blocks timed before the timer was removed
     val weekFrom = appToday().minusDays(6).atTime(4, 0).atZone(zone).toInstant().toEpochMilli()
     val prevFrom = appToday().minusDays(13).atTime(4, 0).atZone(zone).toInstant().toEpochMilli()
     val week = PhoneUsage.report(ctx, weekFrom, nowMs, 7, study)

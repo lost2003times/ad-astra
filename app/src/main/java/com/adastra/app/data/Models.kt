@@ -58,20 +58,7 @@ data class Session(
     val manual: Boolean = false,      // typed in rather than timed
 )
 
-/** A study focus block in progress. [end] is when it runs out; [prevFilter] is the Do Not Disturb state to restore. */
-@Serializable
-data class RunningTimer(
-    val kind: String,
-    val start: Long,
-    val end: Long? = null,
-    val prevFilter: Int = 0,
-    val planned: Int = 0,          // minutes the study block was set for (sets the break lengths)
-    val breaks: Int = 0,           // breaks taken in this block so far
-    val studyLeft: Long? = null,   // on a break taken mid-block: study time still to go, in ms
-    val lunch: Boolean = false,    // the break is a lunch break
-)
-
-/** A finished focus block, used to see phone use while studying. */
+/** A finished study block from the old timer, used to see phone use while studying. */
 @Serializable
 data class FocusRun(val start: Long, val end: Long)
 
@@ -92,7 +79,6 @@ data class AppData(
     val focus: Map<String, String> = emptyMap(),   // week start (Monday) -> focus text
     val since: String? = null,                     // first day of using the app
     val sessions: List<Session> = emptyList(),
-    val timer: RunningTimer? = null,
     val focusRuns: List<FocusRun> = emptyList(),
     val goals: Goals = Goals(),
     val sleepingSince: Long? = null,               // set while the sleep tracker is running

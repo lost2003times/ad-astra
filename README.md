@@ -11,7 +11,6 @@ The rule is simple: **never a zero day.** You don't have to do everything. One h
 <p>
   <img src="docs/screenshots/today.png" width="24%" alt="Today: streak, level, this week and hours">
   <img src="docs/screenshots/page.png" width="24%" alt="The day's page: habit grid, sleep and caffeine">
-  <img src="docs/screenshots/timer.png" width="24%" alt="Study timer dial">
   <img src="docs/screenshots/drink.png" width="24%" alt="Adding a drink">
 </p>
 <p>
@@ -36,9 +35,8 @@ The app asks for a few permissions as you use it. All of them are optional:
 
 | Permission | Asked when | What it's for |
 | --- | --- | --- |
-| Notifications | First launch | The evening reminder, the timer countdown, the sleep tracker and the Monday report card |
+| Notifications | First launch | The evening reminder, the sleep tracker and the Monday report card |
 | Usage access | Hours tab, "Allow" button | Phone-use numbers in the advice and report card (the same data Digital Wellbeing uses). Nothing leaves the phone |
-| Do Not Disturb access | Hours tab, study timer | Silencing the phone during a study block |
 
 **Updating:** install a newer `AdAstra.apk` over the old one. Your data stays.
 
@@ -52,7 +50,7 @@ The app asks for a few permissions as you use it. All of them are optional:
 | --- | --- |
 | **Today** | The evening check-in. Tick habits, mark a rest day, log last night's sleep and write one line about the day. Shows your streak of days without a zero, how today compares with yesterday, and one of your own lines. Only today can be edited. |
 | **Plan** | The 52-week AppSec plan as islands (3 Dec 2026 to 4 Dec 2027). Each week runs Sunday to Saturday and is due Saturday at 11 PM: no clock times, no reminders. Every task you finish raises its share of a dot island, from the middle out; ship the week (all tasks plus a proof link) and a star rises over it. Tasks still owed from earlier weeks stay on screen. A work button logs study time like the sleep tracker, but the hours stay hidden until the week closes, then show per day next to the week before. The year is four island chains, one per phase: raise all 13 islands in a chain for a small crown, all 52 for the big one. A card on Today shows the week's island. |
-| **Hours** | The 1,000-hours-a-year study goal, with 20 h of study and 20 h of shifts a week (all adjustable, including the day the year starts). Hours are logged on Today: tapping Study or Shift asks how many. The study timer (set by turning a dial, one turn per hour, any length) puts the phone on Do Not Disturb and brings sound back when it ends. The time it actually ran is logged to Study automatically, even if you end it early. Breaks of 5, 10 or 15 minutes are logged as breaks, shown beside study but not counted as hours. Shows the year against an even pace, this week, the last 8 weeks, and your phone use from the same data Digital Wellbeing uses (time per app, unlocks, phone use by hour, late at night and during study blocks), with plain advice: what is working, where the time goes, and what each day needs from here. |
+| **Hours** | The 1,000-hours-a-year study goal, with 20 h of study and 20 h of shifts a week (all adjustable, including the day the year starts). Hours are logged on Today: tapping Study or Shift asks how many. Shows the year against an even pace, this week, the last 8 weeks, and your phone use from the same data Digital Wellbeing uses (time per app, unlocks, phone use by hour and late at night), with plain advice: what is working, where the time goes, and what each day needs from here. |
 | **News** | The morning's top 5 cyber security stories from BleepingComputer, The Hacker News, SecurityWeek, Krebs on Security, Dark Reading, The Record and Help Net Security. Stories rank higher when several outlets cover them, when they're recent, and when they mention actively exploited bugs, zero-days or breaches. Tap a story to read it on the site. A notification with the top story arrives each morning (8:00 AM by default). |
 | **Grid** | A month at a glance, laid out like the notebook. Days run down the rows, habits run across the columns (with vertical labels), and sleep hours sit in the last column. Above it is the month's sleep curve. Tap a day to read it as a page, then swipe to turn to the next or previous day. Past days are read-only unless you hold the lock on a day page, which unlocks that one day for editing. |
 | **Level** | A level system on Today. Study and shift minutes, habits, days without a zero, good sleep and a memorable note earn XP, worked out from your whole history. Levels climb ranks E, D, C, B, A and S, with five stats (Mind, Body, Will, Rest, Work) and a level-up screen. |
@@ -98,7 +96,6 @@ app/src/main/java/com/adastra/app/
   data/Report.kt         The weekly report card: grade, insights and what to improve
   usage/Usage.kt         Screen time per app from UsageStatsManager
   usage/Advice.kt        The rules that turn the numbers into advice
-  notify/TimerNotice.kt  The running-clock notification and its Stop button
   ui/HabitHistory.kt     The per-habit grid of ticked days
   ui/*Screen.kt          One file per tab
 ```

@@ -108,54 +108,6 @@ class Repository(private val file: File) {
     fun deleteWord(id: String) = update { d -> d.copy(words = d.words.filterNot { it.id == id }) }
 
     // ---- hours ----
-    fun startTimer(kind: String) {
-        stopTimer()
-        update { it.copy(timer = RunningTimer(kind, System.currentTimeMillis())) }
-    }
-
-    /** Ends the running timer and logs it. Returns the logged session, if any. */
-    fun stopTimer(): Session? {
-        val t = _data.value.timer ?: return null
-        val minutes = ((System.currentTimeMillis() - t.start) / 60_000).toInt().coerceAtMost(16 * 60)
-        val s = if (minutes >= 1) Session(UUID.randomUUID().toString(), t.kind, appDayOf(t.start).toString(), t.start, minutes) else null
-        update { d -> withHourTick(d.copy(timer = null, sessions = if (s != null) d.sessions + s else d.sessions), s) }
-        return s
-    }
-
-    fun discardTimer() = update { it.copy(timer = null) }
-
-    /** Starts a focus block (study or break) that runs for [ms]. */
-    fun startFocus(ms: Long, prevFilter: Int, kind: String, planned: Int, breaks: Int, studyLeft: Long?, lunch: Boolean = false): RunningTimer {
-        val now = System.currentTimeMillis()
-        val t = RunningTimer(kind, now, now + ms, prevFilter, planned, breaks, studyLeft, lunch)
-        update { it.copy(timer = t) }
-        return t
-    }
-
-    /**
-     * Ends the focus block and logs the time it really ran, finished or not:
-     * study goes into Study (and ticks the habit), a break is kept as a break.
-     * Returns the minutes logged.
-     */
-    fun endFocus(): Int {
-        val t = _data.value.timer ?: return 0
-        val stop = minOf(System.currentTimeMillis(), t.end ?: Long.MAX_VALUE)
-        val minutes = ((stop - t.start) / 60_000).toInt().coerceIn(0, 24 * 60)
-        val s = if (minutes >= 1) Session(UUID.randomUUID().toString(), t.kind, appDayOf(t.start).toString(), t.start, minutes) else null
-        update { d ->
-            val study = s != null && t.kind == KIND_STUDY
-            withHourTick(
-                d.copy(
-                    timer = null,
-                    sessions = if (s != null) d.sessions + s else d.sessions,
-                    focusRuns = if (study) (d.focusRuns + FocusRun(t.start, stop)).takeLast(500) else d.focusRuns,
-                ),
-                s,
-            )
-        }
-        return minutes
-    }
-
     fun addStudyMinutes(date: LocalDate, minutes: Int) =
         setDayHours(KIND_STUDY, date, dayMinutes(_data.value, KIND_STUDY, date) + minutes)
 

@@ -158,3 +158,10 @@ fun TimeDial(
         }
     }
 }
+
+/** "45 min", "2 h" or "1 h 30". */
+fun fmtLength(m: Int): String = when {
+    m < 60 -> "$m min"
+    m % 60 == 0 -> "${m / 60} h"
+    else -> "${m / 60} h ${m % 60}"
+}
