@@ -32,7 +32,7 @@ object Plan {
         ),
         PlanPhase(
             "Certify and ship", 14..26, "4 Mar – 2 Jun",
-            "BSCP sat, Flagship A public, a threat model, CV and profiles ready by 2 June",
+            "BSCP sat, Flagship A public, a threat model, CV and profiles ready by 2 June, applications already going out",
         ),
         PlanPhase(
             "The AI edge", 27..39, "3 Jun – 1 Sep",
@@ -147,6 +147,7 @@ object Plan {
         ),
         21 to listOf(
             "Juice Shop threat model: data-flow diagram, STRIDE table, top 5 risks with fixes",
+            "5 messages to Dublin security people asking for a 15-minute chat",
         ),
         22 to listOf(
             "Burp Suite Pro bought, BSCP exam booked",
@@ -216,7 +217,7 @@ object Plan {
             "Weak answers rewritten",
         ),
         39 to listOf(
-            "10 referral messages to AppSec engineers in Dublin",
+            "10 more referral messages to security engineers in Dublin",
             "Phase 3 self-check",
         ),
         40 to listOf(
@@ -227,7 +228,7 @@ object Plan {
             "2 more bounty sessions, or one privately reported vuln from an open-source code review",
         ),
         42 to listOf(
-            "Applied to every open Irish cyber graduate scheme",
+            "Applied to every Irish cyber graduate scheme for 2028 starts (they close by late October)",
         ),
         43 to listOf(
             "OWASP Dublin talk given, or published as a recorded walkthrough + blog post",
@@ -257,13 +258,30 @@ object Plan {
         ),
     )
 
+    /**
+     * Standing tasks added on top of a week's own list. Applications run every week from Week 14;
+     * the machine, the post and the coding problem skip catch-up weeks.
+     */
+    private fun standing(n: Int): List<String> {
+        val off = n in catchUp
+        return listOfNotNull(
+            when (n) {
+                in 14..26 -> "2 targeted applications sent and logged (pentest, security testing, new-grad security engineer, AppSec)"
+                in 27..51 -> "5 targeted applications sent and logged, each with a tuned CV"
+                else -> null
+            },
+            if (n in 14..51 && n % 2 == 0 && !off) "One Hack The Box or TryHackMe machine (the Active Directory path counts)" else null,
+            if (n in 15..51 && n % 2 == 1 && !off) "LinkedIn post: one write-up or project, in your own words" else null,
+            if (n in 27..51 && !off) "One timed practical coding problem in Python" else null,
+        )
+    }
+
     val weeks: List<PlanWeek> = (1..WEEKS).map { n ->
-        val apps = if (n in 27..51) listOf("5 targeted applications sent and logged") else emptyList()
         PlanWeek(
             n = n,
             start = START.plusWeeks((n - 1).toLong()),
             catchUp = n in catchUp,
-            tasks = (tasks[n].orEmpty() + apps).mapIndexed { i, t -> PlanTask("w$n.$i", t) },
+            tasks = (tasks[n].orEmpty() + standing(n)).mapIndexed { i, t -> PlanTask("w$n.$i", t) },
         )
     }
 
