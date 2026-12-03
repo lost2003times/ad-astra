@@ -248,6 +248,21 @@ class Repository(private val file: File) {
 
     fun setPlanProof(week: Int, link: String) = update { d -> d.copy(planProof = d.planProof + ("w$week" to link)) }
 
+    /** The Plan tab's work button: on now, off later, like the sleep tracker. */
+    fun startWork() = update { if (it.workingSince != null) it else it.copy(workingSince = System.currentTimeMillis()) }
+
+    /**
+     * Ends a work block and logs it as study on the day it started (ticking the Study habit).
+     * Under a minute is dropped as a mistap; a forgotten button is capped at 16 hours. Returns the minutes logged.
+     */
+    fun stopWork(): Int {
+        val from = _data.value.workingSince ?: return 0
+        val minutes = ((System.currentTimeMillis() - from) / 60_000).toInt().coerceIn(0, 16 * 60)
+        val s = if (minutes >= 1) Session(UUID.randomUUID().toString(), KIND_STUDY, appDayOf(from).toString(), from, minutes) else null
+        update { d -> withHourTick(d.copy(workingSince = null, sessions = if (s != null) d.sessions + s else d.sessions), s) }
+        return if (s != null) minutes else 0
+    }
+
     // ---- focus & settings ----
     fun setFocus(weekStart: LocalDate, text: String) = update { it.copy(focus = it.focus + (weekStart.toString() to text)) }
     fun updateSettings(f: (Settings) -> Settings) = update { it.copy(settings = f(it.settings)) }
