@@ -59,6 +59,8 @@ import com.adastra.app.ui.WeekScreen
 import com.adastra.app.ui.WordsScreen
 import com.adastra.app.ui.HoursScreen
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Lock
+import com.adastra.app.ui.PlanScreen
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
@@ -89,6 +91,7 @@ class MainActivity : ComponentActivity() {
 
 enum class Tab(val label: String, val icon: ImageVector) {
     Today("Today", Icons.Filled.CheckCircle),
+    Plan("Plan", Icons.Filled.Lock),
     Hours("Hours", Icons.Filled.Star),
     News("News", Icons.Filled.Notifications),
     Grid("Grid", Icons.Filled.DateRange),
@@ -139,6 +142,7 @@ fun AppRoot(repo: Repository, news: NewsRepository, requestedTab: String?, onTab
                     com.adastra.app.ui.SwipePages(pager) { page ->
                         when (Tab.entries[page]) {
                             Tab.Today -> TodayScreen(repo)
+                            Tab.Plan -> PlanScreen(repo)
                             Tab.Hours -> HoursScreen(repo)
                             Tab.News -> NewsScreen(news)
                             Tab.Grid -> GridScreen(repo) { openDay = it.toString() }
