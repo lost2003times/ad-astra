@@ -102,6 +102,7 @@ fun TodayScreen(repo: Repository) {
         }
         item { LevelBar(data) }
         item { WeekSeals(data, today) }
+        item { PlanGlance(data) }
         item {
             Card {
                 ScoreLine("Study", h.weekStudy, h.weekStudyGoal, Astra.Ink)

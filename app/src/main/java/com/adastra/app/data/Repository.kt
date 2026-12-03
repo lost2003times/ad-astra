@@ -241,6 +241,13 @@ class Repository(private val file: File) {
 
     fun setSeenLevel(level: Int) = update { it.copy(seenLevel = level) }
 
+    // ---- AppSec plan ----
+    fun togglePlanTask(id: String) = update { d ->
+        d.copy(planDone = if (id in d.planDone) d.planDone - id else d.planDone + id)
+    }
+
+    fun setPlanProof(week: Int, link: String) = update { d -> d.copy(planProof = d.planProof + ("w$week" to link)) }
+
     // ---- focus & settings ----
     fun setFocus(weekStart: LocalDate, text: String) = update { it.copy(focus = it.focus + (weekStart.toString() to text)) }
     fun updateSettings(f: (Settings) -> Settings) = update { it.copy(settings = f(it.settings)) }
