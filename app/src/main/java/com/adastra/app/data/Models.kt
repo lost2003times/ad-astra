@@ -20,7 +20,12 @@ data class DayEntry(
     val bed: Long? = null,            // sleep tracker: went to bed (epoch millis)
     val wake: Long? = null,           // sleep tracker: woke up
     val drinks: List<Drink> = emptyList(),
+    val nap: Float? = null,           // hours napped in the day (the Nap habit asks)
 ) {
+    /** Night sleep plus any nap: what every sleep total and average uses. */
+    val totalSleep: Float?
+        get() = if (sleep == null && nap == null) null else (sleep ?: 0f) + (nap ?: 0f)
+
     /** "Never a zero": any habit ticked, or a conscious rest day. */
     val isStep: Boolean get() = done.isNotEmpty() || rest
 }

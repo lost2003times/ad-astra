@@ -87,10 +87,20 @@ private val ShiftColor = Astra.Signal
 @Composable
 fun HoursScreen(repo: Repository) {
     val raw by repo.data.collectAsStateWithLifecycle()
-    // This plan week's study stays hidden until Saturday 11 PM.
+    // This plan week's study stays hidden until Sunday 11 PM.
     val data = remember(raw) { com.adastra.app.data.Plan.withoutHiddenStudy(raw) }
     val unlocks = remember(raw) { com.adastra.app.data.Plan.unlocksOn() }
     val hiddenFrom = remember(raw) { com.adastra.app.data.Plan.hiddenFrom() }
+    // Days this week with any study (timed with Start or typed on Today), for a mark on the bars while hours are hidden.
+    val studied = remember(raw) {
+        val from = com.adastra.app.data.Stats.weekStart(appToday())
+        val studyHabit = raw.habits.firstOrNull { com.adastra.app.data.hourKind(it) == KIND_STUDY }?.id
+        (0L..6L).map { i ->
+            val day = from.plusDays(i).toString()
+            raw.sessions.any { it.kind == KIND_STUDY && it.date == day && it.minutes > 0 } ||
+                (studyHabit != null && raw.days[day]?.done?.contains(studyHabit) == true)
+        }
+    }
     val ctx = LocalContext.current
 
     val h = remember(data) { Hours.summary(data) }
@@ -106,7 +116,7 @@ fun HoursScreen(repo: Repository) {
     }
     val sleepAvg = remember(data) {
         val t = appToday()
-        (0L..6L).mapNotNull { data.days[t.minusDays(it).toString()]?.sleep }.takeIf { it.isNotEmpty() }?.average()?.toFloat()
+        (0L..6L).mapNotNull { data.days[t.minusDays(it).toString()]?.totalSleep }.takeIf { it.isNotEmpty() }?.average()?.toFloat()
     }
     val advice = remember(h, usage, sleepAvg, unlocks) {
         val a = Advisor.build(h, usage?.first, usage?.second, sleepAvg)
@@ -136,7 +146,7 @@ fun HoursScreen(repo: Repository) {
             )
         }
         item { YearBlock(h, hidden = unlocks != null) }
-        item { WeekBlock(h, hidden = unlocks != null) }
+        item { WeekBlock(h, hidden = unlocks != null, studied = studied) }
         if (advice.wins.isNotEmpty()) item { AdviceCard("What's working", advice.wins, Astra.Ink) }
         if (advice.leaks.isNotEmpty()) item { AdviceCard("Where the time goes", advice.leaks, Astra.Signal) }
         if (advice.plan.isNotEmpty()) item { AdviceCard("The plan", advice.plan, Astra.Muted) }
@@ -229,7 +239,7 @@ private fun YearBlock(h: HoursSummary, hidden: Boolean) {
         Spacer(Modifier.height(8.dp))
         if (hidden) {
             // The total leaves out the hidden week, so ahead/behind would be wrong until it unlocks.
-            Hint("Pace shows again when the week's study unlocks on Saturday night. The year ends ${h.yearEnd.format(fmt)}.")
+            Hint("Pace shows again when the week's study unlocks on Sunday night. The year ends ${h.yearEnd.format(fmt)}.")
             return@Section
         }
         val diff = h.yearStudy - h.expectedByToday
@@ -242,11 +252,11 @@ private fun YearBlock(h: HoursSummary, hidden: Boolean) {
 }
 
 @Composable
-private fun WeekBlock(h: HoursSummary, hidden: Boolean) {
+private fun WeekBlock(h: HoursSummary, hidden: Boolean, studied: List<Boolean>) {
     Section("This week", trailing = "${h.weekDaysLeft} ${if (h.weekDaysLeft == 1) "day" else "days"} left") {
         if (hidden) Row(verticalAlignment = Alignment.Bottom) {
             Text("Study", color = Astra.Text, fontSize = 15.sp, modifier = Modifier.weight(1f))
-            Text("hidden until Saturday night", color = Astra.Muted, fontSize = 14.sp)
+            Text("hidden until Sunday night", color = Astra.Muted, fontSize = 14.sp)
         } else GoalLine("Study", h.weekStudy, h.weekStudyGoal, StudyColor)
         Spacer(Modifier.height(10.dp))
         GoalLine("Shift", h.weekShift, h.weekShiftGoal, ShiftColor)
@@ -263,6 +273,10 @@ private fun WeekBlock(h: HoursSummary, hidden: Boolean) {
                 drawRect(Astra.Empty, Offset(x, 0f), Size(w, size.height))
                 drawRect(StudyColor, Offset(x, size.height - hs), Size(w, hs))
                 drawRect(ShiftColor, Offset(x, size.height - hs - hh), Size(w, hh))
+                // A day you studied, while the hours themselves are hidden: a dot at the foot of the bar.
+                if (hidden && studied.getOrElse(i) { false }) {
+                    drawCircle(StudyColor, w * 0.22f, Offset(x + w / 2, size.height - w * 0.38f))
+                }
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
@@ -271,7 +285,7 @@ private fun WeekBlock(h: HoursSummary, hidden: Boolean) {
             }
         }
         Hint(
-            if (hidden) "Today: ${fmtDuration(h.todayShift)} shift." else "Today: ${fmtDuration(h.todayStudy)} study, ${fmtDuration(h.todayShift)} shift.",
+            if (hidden) "Today: ${fmtDuration(h.todayShift)} shift. A dot marks a day you studied; the hours show Sunday night." else "Today: ${fmtDuration(h.todayStudy)} study, ${fmtDuration(h.todayShift)} shift.",
             Modifier.padding(top = 6.dp),
         )
     }

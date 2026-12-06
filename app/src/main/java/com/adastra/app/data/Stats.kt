@@ -65,7 +65,7 @@ object Stats {
         // Today is still in progress: it only counts once you've taken a step.
         val past = days.filter { counts(d, it, today) && (it != today || isStep(d, today)) }
         val entries = past.mapNotNull { entry(d, it) }
-        val sleeps = entries.mapNotNull { it.sleep }
+        val sleeps = entries.mapNotNull { it.totalSleep }
         val perHabit = mutableMapOf<String, Int>()
         entries.forEach { e -> e.done.forEach { perHabit[it] = (perHabit[it] ?: 0) + 1 } }
         return WeekStats(

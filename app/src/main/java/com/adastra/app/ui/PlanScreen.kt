@@ -99,7 +99,7 @@ private val Harbour = Color(0xFF3E474D)
  * The AppSec plan as islands. Each week is an island: every task you finish raises its share of
  * dots, from the middle out. Tick every task and a star rises over it.
  * Finish a phase's 13 islands for a small crown; all 52 for the big one. Hours are logged by the
- * work button but stay hidden until the week closes on Saturday at 11 PM.
+ * work button but stay hidden until the week closes on Sunday at 11 PM.
  */
 @Composable
 fun PlanScreen(repo: Repository) {
@@ -140,7 +140,7 @@ fun PlanScreen(repo: Repository) {
                     if (data.workingSince == null) repo.startWork()
                     else {
                         val m = repo.stopWork()
-                        saved = if (m > 0) "Saved. Hours stay hidden until Saturday night." else null
+                        saved = if (m > 0) "Saved. Hours stay hidden until Sunday night." else null
                     }
                 }
             }
@@ -404,7 +404,7 @@ private fun coachLine(d: AppData, week: PlanWeek, done: Int, total: Int, owedCou
         left == 0 -> "Island raised. Stop here, guilt-free."
         daysLeft <= 0 -> "Due tonight at 11 PM. $left left."
         week.catchUp -> "Catch-up week: nothing new. Clear what's open, then rest."
-        else -> "$left left · due Sat ${week.end.format(dayMonth)}, 11 PM · $daysLeft ${if (daysLeft == 1) "day" else "days"}"
+        else -> "$left left · due ${week.end.format(weekdayDayMonth)}, 11 PM · $daysLeft ${if (daysLeft == 1) "day" else "days"}"
     }
 }
 
@@ -443,7 +443,7 @@ private fun TaskRow(text: String, on: Boolean, tag: String? = null, onClick: () 
 
 private fun fmtMinutes(m: Int): String = if (m >= 60) "${m / 60}h ${m % 60}m" else "${m}m"
 
-/** A week's hours stay locked until it closes, Saturday 11 PM. */
+/** A week's hours stay locked until it closes, Sunday 11 PM. */
 private fun unlocked(w: PlanWeek): Boolean = !LocalDateTime.now().isBefore(w.end.atTime(23, 0))
 
 @Composable

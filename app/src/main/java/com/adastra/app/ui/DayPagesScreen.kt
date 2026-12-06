@@ -235,7 +235,7 @@ private fun DayPage(repo: Repository, data: AppData, date: LocalDate, editing: B
             Row {
                 DayStat("Study", if (studyHidden) "hidden" else if (study > 0) fmtDuration(study) else "–", Astra.Text, Modifier.weight(1f))
                 DayStat("Shift", if (shift > 0) fmtDuration(shift) else "–", Astra.Signal, Modifier.weight(1f))
-                DayStat("Sleep", e?.sleep?.let { "${fmtHours(it)} h" } ?: "–", Astra.Text, Modifier.weight(1f))
+                DayStat("Sleep", e?.totalSleep?.let { "${fmtHours(it)} h" } ?: "–", Astra.Text, Modifier.weight(1f))
             }
             val breaks = data.sessions.filter { it.kind == KIND_BREAK && it.date == date.toString() }
             val blocks = data.sessions.count { it.kind == KIND_STUDY && it.date == date.toString() && !it.manual }

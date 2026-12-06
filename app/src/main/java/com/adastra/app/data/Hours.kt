@@ -16,6 +16,9 @@ fun hourKind(h: Habit): String? = when {
     else -> null
 }
 
+/** The Nap habit: ticking it asks how long, and that's added to the day's sleep. */
+fun isNap(h: Habit): Boolean = h.id == "nap" || h.name.trim().equals("nap", true)
+
 /** Minutes of one kind logged on one app day (timed and typed). */
 fun dayMinutes(d: AppData, kind: String, date: LocalDate): Int =
     d.sessions.filter { it.kind == kind && it.date == date.toString() }.sumOf { it.minutes }

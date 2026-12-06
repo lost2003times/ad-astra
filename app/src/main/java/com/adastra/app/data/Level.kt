@@ -55,7 +55,7 @@ object Level {
             if (ticks > 0) lines += "$ticks ${if (ticks == 1) "habit" else "habits"}" to ticks * 20
             if (e.done.isNotEmpty()) lines += "Not a zero" to 25
             else if (e.rest) lines += "Rest day" to 10
-            e.sleep?.let { s ->
+            e.totalSleep?.let { s ->
                 when {
                     s in 7f..9.5f -> lines += "Slept ${fmtHours(s)} h" to 30
                     s >= 6f -> lines += "Slept ${fmtHours(s)} h" to 15
@@ -89,7 +89,7 @@ object Level {
         val bodyIds = d.habits.filter(::isBody).map { it.id }.toSet()
         val bodyTicks = d.days.values.sumOf { e -> e.done.count { it in bodyIds } }
         val nonZero = d.days.values.count { it.isStep }
-        val goodNights = d.days.values.count { (it.sleep ?: 0f) >= 7f }
+        val goodNights = d.days.values.count { (it.totalSleep ?: 0f) >= 7f }
         val stats = listOf(
             StatLine("MIND", "Mind", 10 + (studyH / 10).toInt(), "+1 for every 10 h of study"),
             StatLine("BODY", "Body", 10 + bodyTicks / 3, "+1 for every 3 workouts"),

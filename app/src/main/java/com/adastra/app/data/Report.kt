@@ -94,9 +94,9 @@ object Report {
             lateCaffeine = caffDays.count { e -> e.drinks.any { java.time.Instant.ofEpochMilli(it.at).atZone(zone).hour >= 15 } }
             insights += "Caffeine: $avg mg a day on the days you had some" + (if (over > 0) ", over ${Caffeine.DAILY_LIMIT} mg on $over ${plural(over, "day")}." else ".")
             val after = caffDays.filter { e -> e.drinks.any { java.time.Instant.ofEpochMilli(it.at).atZone(zone).hour >= 15 } }
-                .mapNotNull { e -> d.days[LocalDate.parse(e.date).plusDays(1).toString()]?.sleep }
+                .mapNotNull { e -> d.days[LocalDate.parse(e.date).plusDays(1).toString()]?.totalSleep }
             val clean = entries.filter { e -> e.drinks.none { java.time.Instant.ofEpochMilli(it.at).atZone(zone).hour >= 15 } }
-                .mapNotNull { e -> d.days[LocalDate.parse(e.date).plusDays(1).toString()]?.sleep }
+                .mapNotNull { e -> d.days[LocalDate.parse(e.date).plusDays(1).toString()]?.totalSleep }
             if (after.size >= 2 && clean.size >= 2) {
                 val a = after.average().toFloat(); val c = clean.average().toFloat()
                 if (c - a >= 0.4f) insights += "After caffeine past 3 PM you slept ${fmtHours(a)} h, against ${fmtHours(c)} h on other nights."

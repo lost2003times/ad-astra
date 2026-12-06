@@ -77,8 +77,10 @@ fun SleepCard(repo: Repository, data: AppData, date: LocalDate, entry: DayEntry)
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Label(if (since != null && isToday) "Asleep" else "Sleep", Modifier.weight(1f))
-            if (entry.sleep != null) Text(
-                fmtDuration(entry.sleep), color = Astra.Text, fontSize = 15.sp, style = Numbers,
+            val nap = entry.nap
+            if (entry.sleep != null || nap != null) Text(
+                listOfNotNull(entry.sleep?.let { fmtDuration(it) }, nap?.let { "${fmtDuration(it)} nap" }).joinToString(" + "),
+                color = Astra.Text, fontSize = 15.sp, style = Numbers,
             )
         }
         if (isToday && since != null) {

@@ -9,39 +9,39 @@ data class PlanPhase(val name: String, val weeks: IntRange, val dates: String, v
 
 data class PlanTask(val id: String, val text: String)
 
-/** A plan week runs Sunday to Saturday and is due Saturday at 11 PM (week 1 runs Thu 3 Dec to Sat 12 Dec). */
+/** A plan week runs Monday to Sunday and is due Sunday at 11 PM (week 1 runs Mon 30 Nov to Sun 13 Dec). */
 data class PlanWeek(val n: Int, val start: LocalDate, val end: LocalDate, val catchUp: Boolean, val tasks: List<PlanTask>)
 
 /** Shipped = every task ticked. */
 enum class WeekStatus { SHIPPED, OWED, NOW, AHEAD }
 
 /**
- * The AppSec year: 52 weeks from Thursday 3 Dec 2026 to Saturday 4 Dec 2027. Weeks run Sunday to Saturday;
- * the first one is long, from Thursday 3 Dec to Saturday 12 Dec.
+ * The AppSec year: 52 weeks from Monday 30 Nov 2026 to Sunday 5 Dec 2027. Weeks run Monday to Sunday,
+ * the same weeks as the rest of the app; the first one is long, from Monday 30 Nov to Sunday 13 Dec.
  * Tasks are fixed text; what's ticked lives in [AppData.planDone].
  * Task ids are "w<week>.<index>", so don't reorder a week's tasks once people have ticked them.
  */
 object Plan {
-    val START: LocalDate = LocalDate.of(2026, 12, 3)
-    /** Sunday that week 2 starts on; every later week starts 7 days after the one before. */
-    val WEEK2: LocalDate = LocalDate.of(2026, 12, 13)
+    val START: LocalDate = LocalDate.of(2026, 11, 30)
+    /** Monday that week 2 starts on; every later week starts 7 days after the one before. */
+    val WEEK2: LocalDate = LocalDate.of(2026, 12, 14)
     const val WEEKS = 52
 
     val phases = listOf(
         PlanPhase(
-            "Break it and fix it", 1..13, "3 Dec – 6 Mar",
+            "Break it and fix it", 1..13, "30 Nov – 7 Mar",
             "Core labs written up with fixes, a Semgrep rule, a code review report, Stamp 1G applied for, one OWASP Dublin meetup",
         ),
         PlanPhase(
-            "Certify and ship", 14..26, "7 Mar – 5 Jun",
+            "Certify and ship", 14..26, "8 Mar – 6 Jun",
             "BSCP sat, Flagship A public, a threat model, CV and profiles ready by 5 June, applications already going out",
         ),
         PlanPhase(
-            "The AI edge", 27..39, "6 Jun – 4 Sep",
+            "The AI edge", 27..39, "7 Jun – 5 Sep",
             "Flagship B public with real accuracy numbers, talk proposed, about 60 applications sent",
         ),
         PlanPhase(
-            "Proof and the offer", 40..52, "5 Sep – 4 Dec",
+            "Proof and the offer", 40..52, "6 Sep – 5 Dec",
             "A real-world finding or upstream PR, a talk, 3 mock interviews, an offer or final rounds",
         ),
     )
@@ -298,16 +298,14 @@ object Plan {
 
     /**
      * Study logged in the plan week that's still open stays hidden everywhere until the week closes,
-     * Saturday at 11 PM. Returns the first hidden day, or null when nothing is hidden.
-     * The first week also covers the days of that calendar week before the plan began (from Mon 30 Nov),
-     * so a week's study never shows half-hidden.
+     * Sunday at 11 PM. Returns the first hidden day, or null when nothing is hidden.
      */
     fun hiddenFrom(now: LocalDateTime = LocalDateTime.now()): LocalDate? {
         val day = now.toLocalDate()
         if (day.isBefore(START)) return null
         val w = week(weekOf(day))
         if (!now.isBefore(w.end.atTime(23, 0))) return null
-        return if (w.n == 1) START.with(java.time.DayOfWeek.MONDAY) else w.start
+        return w.start
     }
 
     /** When the hidden hours unlock, for the note on screens that hide them. */
@@ -377,7 +375,7 @@ object Plan {
     val cant = listOf(
         "Stuck" to "Try 45 minutes. Read the hint or solution, then redo the lab from scratch tomorrow with no notes. That counts.",
         "Tired" to "Do the minimum: 25 minutes on the task, then decide. Skipping the 25 minutes is the only real failure.",
-        "No time" to "Say so before Saturday. The task carries over. Twice in a row and we cut scope.",
+        "No time" to "Say so before Sunday. The task carries over. Twice in a row and we cut scope.",
         "Scared" to "Split it in half and do the first half today. Hard is the point.",
     )
 }

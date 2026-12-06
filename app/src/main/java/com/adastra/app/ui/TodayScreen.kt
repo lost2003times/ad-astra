@@ -64,6 +64,7 @@ import com.adastra.app.data.Stats
 import com.adastra.app.data.Word
 import com.adastra.app.data.appToday
 import com.adastra.app.data.dayMinutes
+import com.adastra.app.data.isNap
 import com.adastra.app.data.fmtDuration
 import com.adastra.app.data.fmtHours
 import com.adastra.app.data.hourKind
@@ -108,7 +109,7 @@ fun TodayScreen(repo: Repository) {
                 // Study hours stay hidden mid-week; the Plan tab unlocks them when the week closes.
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text("Study", color = Astra.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Text("hidden until Saturday night", color = Astra.Muted, fontSize = 14.sp)
+                    Text("hidden until Sunday night", color = Astra.Muted, fontSize = 14.sp)
                 }
                 Spacer(Modifier.height(12.dp))
                 ScoreLine("Shift", h.weekShift, h.weekShiftGoal, Astra.Signal)
@@ -193,9 +194,18 @@ fun DayEditor(repo: Repository, date: LocalDate, entry: DayEntry, habits: List<H
     var asking by remember { mutableStateOf<Habit?>(null) }
     history?.let { h -> HabitHistory(repo, h) { history = null } }
     asking?.let { h ->
+        if (isNap(h)) {
+            HoursSheet(h.name, false, date, ((entry.nap ?: 0f) * 60).roundToInt(), onDismiss = { asking = null }) { m ->
+                repo.setNap(date, m); asking = null
+            }
+            return@let
+        }
         val kind = hourKind(h)!!
-        HoursSheet(h.name, kind == KIND_SHIFT, date, dayMinutes(data, kind, date), onDismiss = { asking = null }) { m ->
-            repo.setDayHours(kind, date, m); asking = null
+        val logged = dayMinutes(data, kind, date)
+        // While this week's study is hidden, the sheet adds to the day instead of showing what's there.
+        val hide = kind == com.adastra.app.data.KIND_STUDY && com.adastra.app.data.Plan.isHidden(date)
+        HoursSheet(h.name, kind == KIND_SHIFT, date, if (hide) 0 else logged, adding = hide, onDismiss = { asking = null }) { m ->
+            repo.setDayHours(kind, date, if (hide) logged + m else m); asking = null
         }
     }
 
@@ -207,9 +217,9 @@ fun DayEditor(repo: Repository, date: LocalDate, entry: DayEntry, habits: List<H
         if (habits.isEmpty()) Hint("Add habits in Setup.", Modifier.padding(top = 8.dp))
         else {
             BookStrip(data, date, habits, onHeading = { history = it }, onHold = { history = it }) { h ->
-                if (hourKind(h) != null) asking = h else repo.toggleHabit(date, h.id)
+                if (hourKind(h) != null || isNap(h)) asking = h else repo.toggleHabit(date, h.id)
             }
-            Hint("Tap a square to fill it. Study and Shift ask for hours. Hold a square or tap a heading to see its history.", Modifier.padding(top = 6.dp))
+            Hint("Tap a square to fill it. Study, Shift and Nap ask for hours. Hold a square or tap a heading to see its history.", Modifier.padding(top = 6.dp))
         }
 
         Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -264,10 +274,10 @@ fun BookStrip(
                 habits.forEach { h ->
                     val kind = hourKind(h)
                     val hours = kind?.takeUnless { it == com.adastra.app.data.KIND_STUDY && com.adastra.app.data.Plan.isHidden(day) }
-                        ?.let { dayMinutes(data, it, day) / 60f } ?: 0f
+                        ?.let { dayMinutes(data, it, day) / 60f } ?: (if (isNap(h)) e.nap ?: 0f else 0f)
                     BookCell(
                         on = h.id in e.done,
-                        hours = if (kind != null && hours > 0f) hours else null,
+                        hours = if ((kind != null || isNap(h)) && hours > 0f) hours else null,
                         fill = if (kind == KIND_SHIFT) Astra.Signal else Astra.Ink,
                         rest = e.rest && e.done.isEmpty(),
                         big = live,
@@ -279,7 +289,7 @@ fun BookStrip(
                     )
                 }
                 Box(Modifier.width(CELL + 8.dp), contentAlignment = Alignment.Center) {
-                    Text(e.sleep?.let { fmtHours(it) } ?: "·", color = if (live) Astra.Text else Astra.Muted, fontSize = 14.sp, style = Numbers)
+                    Text(e.totalSleep?.let { fmtHours(it) } ?: "·", color = if (live) Astra.Text else Astra.Muted, fontSize = 14.sp, style = Numbers)
                 }
             }
         }
@@ -322,7 +332,7 @@ private fun Chip(text: String, on: Boolean, color: Color, onClick: () -> Unit) {
 /** The sheet that slides up for Study or Shift: one big number, presets, and Log. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HoursSheet(name: String, shift: Boolean, date: LocalDate, current: Int, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
+private fun HoursSheet(name: String, shift: Boolean, date: LocalDate, current: Int, adding: Boolean = false, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
     var minutes by remember { mutableIntStateOf(if (current > 0) current else 60) }
     val accent = if (shift) Astra.Signal else Astra.Ink
     ModalBottomSheet(
@@ -332,7 +342,8 @@ private fun HoursSheet(name: String, shift: Boolean, date: LocalDate, current: I
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(bottom = 28.dp)) {
             Label("$name · " + if (date == appToday()) "today" else date.format(DateTimeFormatter.ofPattern("EEE d MMM")))
-            Text("How many hours?", color = Astra.Text, fontSize = 22.sp, modifier = Modifier.padding(top = 4.dp))
+            Text(if (adding) "How many hours to add?" else "How many hours?", color = Astra.Text, fontSize = 22.sp, modifier = Modifier.padding(top = 4.dp))
+            if (adding) Hint("This week's study stays hidden until Sunday night, so this adds to the day.", Modifier.padding(top = 2.dp))
             Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                 TimeDial(minutes, { minutes = it }, if (shift) Astra.Signal else Astra.Ink, size = 280.dp, caption = "1 turn = 1 hour")
             }

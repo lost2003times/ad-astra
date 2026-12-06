@@ -149,6 +149,19 @@ class Repository(private val file: File) {
         return d.copy(days = d.days + (s.date to e.copy(done = e.done + habit.id)))
     }
 
+    /** Logs a nap of [minutes] on [date] (0 clears it) and ticks or unticks the Nap habit. */
+    fun setNap(date: LocalDate, minutes: Int) = update { d ->
+        val key = date.toString()
+        val e = d.days[key] ?: DayEntry(key)
+        val habit = d.habits.firstOrNull { !it.archived && isNap(it) }
+        val done = when {
+            habit == null -> e.done
+            minutes > 0 -> e.done + habit.id
+            else -> e.done - habit.id
+        }
+        d.copy(days = d.days + (key to e.copy(nap = if (minutes > 0) minutes / 60f else null, done = done)))
+    }
+
     // ---- sleep tracker ----
     fun goToSleep() = update { it.copy(sleepingSince = System.currentTimeMillis()) }
 

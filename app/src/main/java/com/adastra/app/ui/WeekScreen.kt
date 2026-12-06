@@ -55,7 +55,7 @@ import java.util.Locale
 @Composable
 fun WeekScreen(repo: Repository) {
     val raw by repo.data.collectAsStateWithLifecycle()
-    // This plan week's study stays hidden until Saturday 11 PM.
+    // This plan week's study stays hidden until Sunday 11 PM.
     val data = androidx.compose.runtime.remember(raw) { com.adastra.app.data.Plan.withoutHiddenStudy(raw) }
     val today = appToday()
     val thisWeek = Stats.weekStart(today)

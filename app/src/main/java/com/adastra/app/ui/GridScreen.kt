@@ -167,7 +167,7 @@ private fun GridRow(
                 )
             }
             Box(Modifier.width(SLEEP_COL).height(CELL), contentAlignment = Alignment.Center) {
-                Text(e?.sleep?.let { fmtHours(it) } ?: "", color = Astra.Text, fontSize = 12.sp, style = Numbers)
+                Text(e?.totalSleep?.let { fmtHours(it) } ?: "", color = Astra.Text, fontSize = 12.sp, style = Numbers)
             }
         }
     }
@@ -175,7 +175,7 @@ private fun GridRow(
 
 @Composable
 private fun SleepChart(data: AppData, days: List<LocalDate>, today: LocalDate) {
-    val values = days.map { d -> if (d.isAfter(today)) null else data.days[d.toString()]?.sleep }
+    val values = days.map { d -> if (d.isAfter(today)) null else data.days[d.toString()]?.totalSleep }
     val logged = values.filterNotNull()
     Section("Sleep", trailing = if (logged.isEmpty()) null else "Average ${fmtHours(logged.average().toFloat())} h") {
         if (logged.isEmpty()) {
