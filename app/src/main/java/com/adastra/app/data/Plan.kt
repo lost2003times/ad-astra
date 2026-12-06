@@ -29,16 +29,16 @@ object Plan {
 
     val phases = listOf(
         PlanPhase(
-            "Break it and fix it", 1..13, "30 Nov – 7 Mar",
-            "Core labs written up with fixes, a Semgrep rule, a code review report, Stamp 1G applied for, one OWASP Dublin meetup",
+            "Finish the MSc, break it and fix it", 1..13, "30 Nov – 7 Mar",
+            "Dissertation submitted, Authentication to XSS to the server-side labs written up with fixes, a Semgrep rule, n8n running, one OWASP Dublin meetup",
         ),
         PlanPhase(
-            "Certify and ship", 14..26, "8 Mar – 6 Jun",
-            "BSCP sat, Flagship A public, a threat model, CV and profiles ready by 5 June, applications already going out",
+            "Build and ship", 14..26, "8 Mar – 6 Jun",
+            "Flagship A public, a threat model, the JWT write-up tied to the dissertation, Ollama running, CV and profiles ready by 6 June, applications going out",
         ),
         PlanPhase(
-            "The AI edge", 27..39, "7 Jun – 5 Sep",
-            "Flagship B public with real accuracy numbers, talk proposed, about 60 applications sent",
+            "The AI edge and BSCP", 27..39, "7 Jun – 5 Sep",
+            "Flagship B public with real accuracy numbers, BSCP sat or its readiness check passed, talk proposed",
         ),
         PlanPhase(
             "Proof and the offer", 40..52, "6 Sep – 5 Dec",
@@ -50,95 +50,96 @@ object Plan {
 
     private val interviewMode = listOf(
         "Company-specific prep for every live interview process",
-        "One PortSwigger lab a day, 7 this week",
+        "5 PortSwigger labs this week, mixed topics, done cold",
     )
 
     private val tasks: Map<Int, List<String>> = mapOf(
+        // ---- Phase 1: the dissertation comes first until it's in (about January)
         1 to listOf(
             "Practicum: cover sheet added and submitted",
             "SQL injection labs (Apprentice + Practitioner)",
             "Root cause + fix added to all 18 SQL injection write-ups",
             "Public write-up repo live on GitHub",
-            "Semgrep on OWASP Juice Shop: 10 findings triaged, true or false positive",
+            "Authentication labs: the first 7, each logged in Obsidian",
             "10 Irish AppSec postings read, every skill listed",
             "OWASP Dublin LinkedIn group joined",
         ),
         2 to listOf(
-            "Authentication labs",
-            "Path traversal labs",
-            "First exploit script: Python + requests automates one authentication lab",
+            "Dissertation: supervisor feedback asked for on the final report",
+            "Authentication labs: the rest",
+            "First exploit script: Python + requests brute-forces one authentication lab",
         ),
         3 to listOf(
-            "OS command injection labs",
-            "Business logic labs",
-            "Flashcard deck started: cause, sign and fix for every vuln",
+            "Light week (Christmas): dissertation feedback worked in",
+            "Access control labs: the first 6",
         ),
         4 to listOf(
             "Every carry-over cleared",
             "Write-up repo README written",
         ),
         5 to listOf(
-            "Information disclosure labs",
-            "Access control labs",
-            "First custom Semgrep rule: an injection or IDOR pattern in Flask code",
+            "Dissertation: formatting, references and a full read-through",
+            "Access control labs: the rest",
         ),
         6 to listOf(
-            "File upload labs",
-            "Race conditions labs",
-            "A Node/Express app run locally, one request traced through it",
+            "Dissertation: final report submitted (or the last fixes in, if the deadline is later)",
+            "XSS labs: the Apprentice ones",
         ),
         7 to listOf(
-            "SSRF labs",
-            "XXE labs",
-            "Code review report: one module of a real Flask or Express project",
+            "XSS labs: half the Practitioner ones",
+            "First custom Semgrep rule: an injection or IDOR pattern in Flask code",
         ),
         8 to listOf(
-            "NoSQL injection labs",
-            "API testing labs",
+            "XSS labs: the rest (1 h time box each, then the solution)",
             "Juice Shop and crAPI running locally in Docker",
         ),
         9 to listOf(
-            "Web cache deception labs",
-            "Your 10 hardest server-side labs redone from scratch, no notes",
-            "Stamp 1G application started",
+            "OS command injection labs",
+            "Path traversal labs",
+            "Semgrep on OWASP Juice Shop: 10 findings triaged, true or false positive",
         ),
         10 to listOf(
-            "Cross-site scripting labs, all of them",
+            "SSRF labs",
+            "XXE labs",
+            "n8n self-hosted in Docker",
         ),
         11 to listOf(
-            "CSRF labs",
-            "CORS labs",
-            "Clickjacking labs",
+            "File upload labs",
+            "One n8n automation of your own work (for example: a solved lab becomes an Obsidian note)",
         ),
         12 to listOf(
             "Every carry-over cleared",
+            "Stamp 1G application started",
         ),
         13 to listOf(
-            "DOM-based vulnerability labs",
-            "WebSockets labs",
+            "Information disclosure labs",
             "Python course: fundamentals through APIs finished",
             "At least one OWASP Dublin meetup attended",
             "Phase 1 self-check: one page on what you can now do without notes",
         ),
+        // ---- Phase 2: build things, keep the labs going
         14 to listOf(
-            "Insecure deserialization labs",
-            "Server-side template injection labs",
+            "Business logic labs",
+            "Ollama running a local model, used on one write-up draft (nothing private leaves the PC)",
         ),
         15 to listOf(
-            "JWT labs",
-            "OAuth authentication labs",
-            "OAuth/OIDC login flow diagram, with where each attack hits",
+            "Race conditions labs",
+            "NoSQL injection labs",
+            "Code review report: one module of a real Flask or Express project",
         ),
         16 to listOf(
-            "HTTP Host header labs",
-            "Web cache poisoning labs",
+            "API testing labs",
+            "Web cache deception labs",
+            "A Node/Express app run locally, one request traced through it",
         ),
         17 to listOf(
-            "HTTP request smuggling labs, all week",
+            "CSRF labs",
+            "CORS and clickjacking labs",
         ),
         18 to listOf(
-            "Prototype pollution labs",
-            "GraphQL API labs",
+            "DOM-based vulnerability labs",
+            "WebSockets labs",
+            "Flashcard deck started: cause, sign and fix for every vuln",
         ),
         19 to listOf(
             "Flagship A: GitHub Actions running Semgrep, gitleaks and a dependency scan on a vulnerable app",
@@ -149,32 +150,31 @@ object Plan {
             "3 PortSwigger mystery labs, done cold",
         ),
         21 to listOf(
-            "Juice Shop threat model: data-flow diagram, STRIDE table, top 5 risks with fixes",
-            "5 messages to Dublin security people asking for a 15-minute chat",
+            "JWT labs",
+            "JWT write-up that ties web crypto to your PQC dissertation",
         ),
         22 to listOf(
-            "Burp Suite Pro bought, BSCP exam booked",
-            "Practice exam 1, with a written post-mortem",
-            "5 Java findings with fixes from OWASP WebGoat",
+            "OAuth authentication labs",
+            "OAuth/OIDC login flow diagram, with where each attack hits",
         ),
         23 to listOf(
-            "Practice exam 2",
-            "3 weakest topics drilled until each lab falls in under 20 minutes",
+            "Insecure deserialization labs",
+            "Server-side template injection labs",
         ),
         24 to listOf(
-            "BSCP exam sat",
+            "Juice Shop threat model: data-flow diagram, STRIDE table, top 5 risks with fixes",
+            "5 messages to Dublin security people asking for a 15-minute chat",
         ),
         25 to listOf(
             "Flagship A finished: README and screenshots",
             "Blog post: what the pipeline caught",
         ),
         26 to listOf(
-            "Python course: scraping, Flask, databases and authentication finished",
             "CV rewritten for AppSec",
-            "LinkedIn headline and About rewritten",
-            "GitHub profile: top 4 repos pinned",
-            "Portfolio site updated with the new findings",
+            "LinkedIn headline and About rewritten, top 4 GitHub repos pinned",
+            "Python course: through Flask and databases",
         ),
+        // ---- Phase 3: the AI edge, and BSCP once you're ready for it
         27 to listOf(
             "Web LLM attacks labs",
             "OWASP Top 10 for LLM Applications: a paragraph per risk in your words",
@@ -184,45 +184,48 @@ object Plan {
             "Application tracker reviewed",
         ),
         29 to listOf(
-            "Flagship B design doc: LLM triage of Semgrep findings",
-            "Threat model of the tool itself: prompt injection, leaking code",
+            "HTTP Host header labs",
+            "Flagship B design doc: LLM triage of Semgrep findings, run on a local model with Ollama",
         ),
         30 to listOf(
             "Flagship B build: findings in, model verdicts and draft fixes out",
         ),
         31 to listOf(
-            "Flagship B scored against your hand-labelled findings",
-            "Real accuracy published, even if it's bad",
+            "GraphQL API labs",
+            "Flagship B scored against your hand-labelled findings, real accuracy published",
         ),
         32 to listOf(
-            "Flagship B hardened, README and demo video, public",
+            "Flagship B hardened: threat model of the tool itself, README and demo video, public",
         ),
         33 to listOf(
+            "Web cache poisoning labs",
             "Lakera's Gandalf: every level",
-            "Write-up: securing an LLM feature in a web app",
         ),
         34 to listOf(
-            "Code review: 3 open-source repos, a findings report for each",
+            "HTTP request smuggling labs: the first half",
+            "Write-up: securing an LLM feature in a web app",
         ),
         35 to listOf(
+            "HTTP request smuggling labs: the rest",
             "Talk proposal sent to the OWASP Dublin chapter leaders",
-            "30 common AppSec interview questions answered in writing",
         ),
         36 to listOf(
             "Every carry-over cleared",
         ),
         37 to listOf(
-            "Small app deployed behind AWS WAF with Cognito login, free tier",
-            "What each control blocks, documented",
+            "Prototype pollution labs",
+            "30 common AppSec interview questions answered in writing",
+            "10 referral messages to security engineers in Dublin",
         ),
         38 to listOf(
+            "BSCP readiness check: 3 Practitioner mystery labs, no hints. Pass: start the free Burp Pro trial and book the exam inside it. Not yet: check again in 4 weeks",
             "Mock interview 1 recorded: 5 vulns and their fixes, out loud",
-            "Weak answers rewritten",
         ),
         39 to listOf(
-            "10 more referral messages to security engineers in Dublin",
+            "BSCP exam sat (if booked), or the next readiness check planned",
             "Phase 3 self-check",
         ),
+        // ---- Phase 4: proof and the offer
         40 to listOf(
             "Bug bounty programme picked (Intigriti or YesWeHack), rules and scope read",
             "Attack surface mapped, one testing session logged, strictly in scope",
@@ -262,20 +265,22 @@ object Plan {
     )
 
     /**
-     * Standing tasks added on top of a week's own list. Applications run every week from Week 14;
-     * the machine, the post and the coding problem skip catch-up weeks.
+     * Standing tasks added on top of a week's own list: applications from week 14, and one rotating
+     * extra (a machine, a LinkedIn post, or from week 27 a timed coding problem). Catch-up weeks get none.
      */
     private fun standing(n: Int): List<String> {
-        val off = n in catchUp
+        if (n in catchUp) return emptyList()
         return listOfNotNull(
             when (n) {
                 in 14..26 -> "2 targeted applications sent and logged (pentest, security testing, new-grad security engineer, AppSec)"
-                in 27..51 -> "5 targeted applications sent and logged, each with a tuned CV"
+                in 27..51 -> "3 targeted applications sent and logged, each with a tuned CV"
                 else -> null
             },
-            if (n in 14..51 && n % 2 == 0 && !off) "One Hack The Box or TryHackMe machine (the Active Directory path counts)" else null,
-            if (n in 15..51 && n % 2 == 1 && !off) "LinkedIn post: one write-up or project, in your own words" else null,
-            if (n in 27..51 && !off) "One timed practical coding problem in Python" else null,
+            if (n in 14..51) when (n % 3) {
+                0 -> "One Hack The Box or TryHackMe machine (the Active Directory path counts)"
+                1 -> "LinkedIn post: one write-up or project, in your own words"
+                else -> if (n >= 27) "One timed practical coding problem in Python" else null
+            } else null,
         )
     }
 
@@ -359,15 +364,23 @@ object Plan {
 
     /** The standing task for the first half of the year. */
     const val PYTHON =
-        "Standing: Python course, trimmed. 3–4 h a week: videos on the bus, code Sunday to Wednesday. " +
+        "Standing: 100 Days of Code (Angela Yu), 3–4 h a week inside the 20: videos on the bus, code on study days. " +
             "Skip the games, Tkinter, data science and styling days."
+
+    /** How labs are done, all year. */
+    const val LABS =
+        "Labs: about one a day on study days. A hard Practitioner lab gets a 1 h time box, then the solution, then a redo " +
+            "next time with no notes. Log each in Obsidian and commit the write-up: the bug, how you found it, what failed, the fix."
 
     val rules = listOf(
         "Tasks, not hours. Finish early, stop early, guilt-free.",
+        "About 20 h a week is a target, not a contract. A short week is fine; a 25 h week is a warning, not a win.",
+        "3 study days, 3 shift days (Thu, Fri, Sat), 1 full rest day with no study at all.",
+        "Hard work first on study days: labs and research while you're fresh; write-ups, applications and reels later.",
         "Nothing disappears. Unfinished tasks carry into next week, and next week doesn't shrink.",
         "Two misses in a row: we cut scope together, on purpose. Never by drifting.",
         "Every 8th week is a catch-up week. No new topics.",
-        "One evening a week is fully off: Thursday, after the long shift.",
+        "Reels and clipping sit outside the 20 h and never take a study day's fresh hours.",
         "Every write-up includes the fix: the bug, how you found it, the vulnerable code, the patched code.",
     )
 

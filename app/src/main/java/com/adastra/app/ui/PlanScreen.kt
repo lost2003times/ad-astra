@@ -198,6 +198,7 @@ fun PlanScreen(repo: Repository) {
                     )
                     week.tasks.forEach { t -> TaskRow(t.text, t.id in data.planDone) { repo.togglePlanTask(t.id) } }
                     if (shown <= 26) Hint(Plan.PYTHON, Modifier.padding(top = 8.dp))
+                    if (shown <= 39) Hint(Plan.LABS, Modifier.padding(top = 6.dp))
                 }
             }
         }
@@ -398,6 +399,13 @@ private fun coachLine(d: AppData, week: PlanWeek, done: Int, total: Int, owedCou
         else -> "$left still owed from this week. It doesn't disappear."
     }
     val daysLeft = ChronoUnit.DAYS.between(today, week.end).toInt()
+    // Burn-out guard: if last week ran well past 20 h (pro rata for the long first week), say so first.
+    val last = if (week.n > 1) Plan.week(week.n - 1) else null
+    if (last != null && week.n == current) {
+        val days = ChronoUnit.DAYS.between(last.start, last.end).toInt() + 1
+        val hours = Plan.minutes(d, last) / 60f
+        if (hours > 25f * days / 7f) return "Last week ran to ${hours.toInt()} h. Keep this one near 20 and take the rest day."
+    }
     return when {
         owedCount > 0 -> "You owe $owedCount from earlier weeks. Clear those first."
         left == 0 && week.catchUp -> "Caught up. Rest now: it's part of the plan."
