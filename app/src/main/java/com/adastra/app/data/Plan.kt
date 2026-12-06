@@ -299,12 +299,15 @@ object Plan {
     /**
      * Study logged in the plan week that's still open stays hidden everywhere until the week closes,
      * Saturday at 11 PM. Returns the first hidden day, or null when nothing is hidden.
+     * The first week also covers the days of that calendar week before the plan began (from Mon 30 Nov),
+     * so a week's study never shows half-hidden.
      */
     fun hiddenFrom(now: LocalDateTime = LocalDateTime.now()): LocalDate? {
         val day = now.toLocalDate()
         if (day.isBefore(START)) return null
         val w = week(weekOf(day))
-        return if (now.isBefore(w.end.atTime(23, 0))) w.start else null
+        if (!now.isBefore(w.end.atTime(23, 0))) return null
+        return if (w.n == 1) START.with(java.time.DayOfWeek.MONDAY) else w.start
     }
 
     /** When the hidden hours unlock, for the note on screens that hide them. */

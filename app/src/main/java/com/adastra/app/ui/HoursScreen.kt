@@ -90,6 +90,7 @@ fun HoursScreen(repo: Repository) {
     // This plan week's study stays hidden until Saturday 11 PM.
     val data = remember(raw) { com.adastra.app.data.Plan.withoutHiddenStudy(raw) }
     val unlocks = remember(raw) { com.adastra.app.data.Plan.unlocksOn() }
+    val hiddenFrom = remember(raw) { com.adastra.app.data.Plan.hiddenFrom() }
     val ctx = LocalContext.current
 
     val h = remember(data) { Hours.summary(data) }
@@ -107,7 +108,16 @@ fun HoursScreen(repo: Repository) {
         val t = appToday()
         (0L..6L).mapNotNull { data.days[t.minusDays(it).toString()]?.sleep }.takeIf { it.isNotEmpty() }?.average()?.toFloat()
     }
-    val advice = remember(h, usage, sleepAvg) { Advisor.build(h, usage?.first, usage?.second, sleepAvg) }
+    val advice = remember(h, usage, sleepAvg, unlocks) {
+        val a = Advisor.build(h, usage?.first, usage?.second, sleepAvg)
+        // While study is hidden, drop the advice that would talk about this week's (hidden) study.
+        if (unlocks == null) a else {
+            val keep = { l: List<String> ->
+                l.filterNot { it.contains("study", ignoreCase = true) || it.contains("pace", ignoreCase = true) || it.contains("${h.yearGoal} h") }
+            }
+            a.copy(wins = keep(a.wins), leaks = keep(a.leaks), plan = keep(a.plan))
+        }
+    }
 
     var goals by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<Session?>(null) }
@@ -118,14 +128,15 @@ fun HoursScreen(repo: Repository) {
                 IconButton(onClick = { goals = true }) { Icon(Icons.Filled.Edit, "Goals", tint = Astra.Muted) }
             }
         }
-        if (unlocks != null) item {
+        if (unlocks != null && hiddenFrom != null) item {
+            val f = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM")
             Text(
-                "This week's study is hidden until ${unlocks.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM"))}, 11 PM.",
+                "Study since ${hiddenFrom.format(f)} is hidden until ${unlocks.format(f)}, 11 PM. The totals below leave it out.",
                 color = Astra.Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp),
             )
         }
-        item { YearBlock(h) }
-        item { WeekBlock(h) }
+        item { YearBlock(h, hidden = unlocks != null) }
+        item { WeekBlock(h, hidden = unlocks != null) }
         if (advice.wins.isNotEmpty()) item { AdviceCard("What's working", advice.wins, Astra.Ink) }
         if (advice.leaks.isNotEmpty()) item { AdviceCard("Where the time goes", advice.leaks, Astra.Signal) }
         if (advice.plan.isNotEmpty()) item { AdviceCard("The plan", advice.plan, Astra.Muted) }
@@ -190,7 +201,7 @@ private fun Bar(frac: Float, color: Color, height: Dp = 10.dp) {
 }
 
 @Composable
-private fun YearBlock(h: HoursSummary) {
+private fun YearBlock(h: HoursSummary, hidden: Boolean) {
     val fmt = DateTimeFormatter.ofPattern("d MMM yyyy")
     val startFmt = DateTimeFormatter.ofPattern("EEEE d MMM")
     Section("The year", trailing = if (h.daysUntilStart > 0) "starts ${h.yearStart.format(startFmt)}" else "day ${h.dayOfYear} of ${h.dayOfYear + h.daysLeft}") {
@@ -210,12 +221,17 @@ private fun YearBlock(h: HoursSummary) {
             Bar(h.yearStudy / h.yearGoal, StudyColor, 14.dp)
             // Where an even pace would be today.
             val pace = (h.expectedByToday / h.yearGoal).coerceIn(0f, 1f)
-            Canvas(Modifier.fillMaxSize()) {
+            if (!hidden) Canvas(Modifier.fillMaxSize()) {
                 val x = size.width * pace
                 drawLine(Astra.Text, Offset(x, -4f), Offset(x, size.height + 4f), strokeWidth = 3f)
             }
         }
         Spacer(Modifier.height(8.dp))
+        if (hidden) {
+            // The total leaves out the hidden week, so ahead/behind would be wrong until it unlocks.
+            Hint("Pace shows again when the week's study unlocks on Saturday night. The year ends ${h.yearEnd.format(fmt)}.")
+            return@Section
+        }
         val diff = h.yearStudy - h.expectedByToday
         Text(
             if (diff >= 0) "${fmtDuration(diff)} ahead of pace" else "${fmtDuration(-diff)} behind pace",
@@ -226,9 +242,12 @@ private fun YearBlock(h: HoursSummary) {
 }
 
 @Composable
-private fun WeekBlock(h: HoursSummary) {
+private fun WeekBlock(h: HoursSummary, hidden: Boolean) {
     Section("This week", trailing = "${h.weekDaysLeft} ${if (h.weekDaysLeft == 1) "day" else "days"} left") {
-        GoalLine("Study", h.weekStudy, h.weekStudyGoal, StudyColor)
+        if (hidden) Row(verticalAlignment = Alignment.Bottom) {
+            Text("Study", color = Astra.Text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+            Text("hidden until Saturday night", color = Astra.Muted, fontSize = 14.sp)
+        } else GoalLine("Study", h.weekStudy, h.weekStudyGoal, StudyColor)
         Spacer(Modifier.height(10.dp))
         GoalLine("Shift", h.weekShift, h.weekShiftGoal, ShiftColor)
         Spacer(Modifier.height(14.dp))
@@ -251,7 +270,10 @@ private fun WeekBlock(h: HoursSummary) {
                 Text(l, Modifier.weight(1f), color = if (i == todayIdx) Astra.Signal else Astra.Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
             }
         }
-        Hint("Today: ${fmtDuration(h.todayStudy)} study, ${fmtDuration(h.todayShift)} shift.", Modifier.padding(top = 6.dp))
+        Hint(
+            if (hidden) "Today: ${fmtDuration(h.todayShift)} shift." else "Today: ${fmtDuration(h.todayStudy)} study, ${fmtDuration(h.todayShift)} shift.",
+            Modifier.padding(top = 6.dp),
+        )
     }
 }
 
