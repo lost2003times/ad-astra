@@ -302,19 +302,21 @@ object Plan {
         if (date.isBefore(WEEK2)) 1 else (ChronoUnit.DAYS.between(WEEK2, date) / 7 + 2).toInt().coerceIn(1, WEEKS)
 
     /**
-     * Study logged in the plan week that's still open stays hidden everywhere until the week closes,
-     * Sunday at 11 PM. Returns the first hidden day, or null when nothing is hidden.
+     * Study logged in the current Mon-Sun week stays hidden everywhere until that week closes,
+     * Sunday at 11 PM. Only the calendar week is hidden, so last week shows in full on Monday
+     * even while a plan week (like the two-week week 1) is still open.
+     * Returns the first hidden day, or null when nothing is hidden.
      */
     fun hiddenFrom(now: LocalDateTime = LocalDateTime.now()): LocalDate? {
         val day = now.toLocalDate()
         if (day.isBefore(START)) return null
-        val w = week(weekOf(day))
-        if (!now.isBefore(w.end.atTime(23, 0))) return null
-        return w.start
+        val monday = day.with(java.time.DayOfWeek.MONDAY)
+        if (!now.isBefore(monday.plusDays(6).atTime(23, 0))) return null
+        return monday
     }
 
-    /** When the hidden hours unlock, for the note on screens that hide them. */
-    fun unlocksOn(): LocalDate? = hiddenFrom()?.let { week(weekOf(it)).end }
+    /** When the hidden hours unlock (the Sunday that closes the hidden week). */
+    fun unlocksOn(): LocalDate? = hiddenFrom()?.plusDays(6)
 
     fun isHidden(date: LocalDate, from: LocalDate? = hiddenFrom()): Boolean = from != null && !date.isBefore(from)
 
