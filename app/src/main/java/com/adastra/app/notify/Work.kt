@@ -70,18 +70,24 @@ object Work {
         }
     }
 
-    fun start(ctx: Context) = repo(ctx).startWork(quiet(ctx))
+    fun start(ctx: Context) {
+        repo(ctx).startWork(quiet(ctx))
+        WorkWatch.start(ctx)
+    }
 
     /** Ends work, break or not: sound back on, the work so far logged. Returns the minutes logged. */
     fun stop(ctx: Context): Int {
         cancelAlarm(ctx)
         loud(ctx)
-        return repo(ctx).stopWork()
+        val m = repo(ctx).stopWork()
+        WorkWatch.stop(ctx)
+        return m
     }
 
     fun takeBreak(ctx: Context, lunch: Boolean) {
         val d = repo(ctx).data.value
-        val since = d.workingSince ?: return
+        val since = d.workStretchFrom ?: d.workingSince ?: return
+        if (d.workingSince == null) return
         val mins = if (lunch) LUNCH_MIN else breakLength((System.currentTimeMillis() - since) / 60_000)
         loud(ctx)
         val b = repo(ctx).startWorkBreak(mins, lunch) ?: return
@@ -107,7 +113,9 @@ object Work {
 
     /** After the app restarts: finish a break that ran out meanwhile, or re-arm its alarm. */
     fun resume(ctx: Context) {
-        val b = repo(ctx).data.value.workBreak ?: return
+        val d = repo(ctx).data.value
+        if (d.workingSince != null || d.workBreak != null || d.workPausedAt != null) WorkWatch.start(ctx)
+        val b = d.workBreak ?: return
         if (b.end <= System.currentTimeMillis()) endBreak(ctx, buzz = true) else scheduleAlarm(ctx, b.end)
     }
 
@@ -171,11 +179,17 @@ object WorkNotice {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
+    const val NOTICE_ID = ID
+
     @SuppressLint("MissingPermission")
-    fun sync(ctx: Context, since: Long?, br: WorkBreak?) {
+    fun sync(ctx: Context, since: Long?, br: WorkBreak?, paused: Boolean) {
         val nm = NotificationManagerCompat.from(ctx)
-        if (since == null && br == null) { nm.cancel(ID); return }
+        if (since == null && br == null && !paused) { nm.cancel(ID); return }
         if (!nm.areNotificationsEnabled()) return
+        nm.notify(ID, build(ctx, br, paused))
+    }
+
+    fun build(ctx: Context, br: WorkBreak?, paused: Boolean): android.app.Notification {
         val b = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_star)
             .setOngoing(true)
@@ -187,6 +201,11 @@ object WorkNotice {
                 .setWhen(br.end).setUsesChronometer(true).setChronometerCountDown(true).setShowWhen(true)
                 .addAction(0, "Back to work", action(ctx, 33, Work.ACTION_BACK))
                 .addAction(0, "Stop", action(ctx, 34, Work.ACTION_STOP))
+        } else if (paused) {
+            b.setContentTitle("Work paused: Instagram is open")
+                .setContentText("Close Instagram and work picks up again.")
+                .setShowWhen(false)
+                .addAction(0, "Stop", action(ctx, 34, Work.ACTION_STOP))
         } else {
             b.setContentTitle("Working")
                 .setContentText("Take a break when you need one.")
@@ -195,7 +214,7 @@ object WorkNotice {
                 .addAction(0, "Lunch", action(ctx, 36, Work.ACTION_LUNCH))
                 .addAction(0, "Stop", action(ctx, 34, Work.ACTION_STOP))
         }
-        nm.notify(ID, b.build())
+        return b.build()
     }
 
     @SuppressLint("MissingPermission")

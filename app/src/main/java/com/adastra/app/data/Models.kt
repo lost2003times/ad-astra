@@ -92,6 +92,8 @@ data class AppData(
     val workingSince: Long? = null,                // set while the Plan tab's work button is on (since the last break)
     val workBreak: WorkBreak? = null,              // set while a break from work is running
     val workQuieted: Boolean = false,              // the work button turned Do Not Disturb on, so it turns it off
+    val workPausedAt: Long? = null,                // set while work is paused because Instagram is on screen
+    val workStretchFrom: Long? = null,             // start of the work since the last break, for the break length
 )
 
 /** A break from work: work picks up again at [end]. */

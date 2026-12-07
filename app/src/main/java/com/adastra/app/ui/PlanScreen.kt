@@ -116,7 +116,7 @@ fun PlanScreen(repo: Repository) {
     val total = week.tasks.size
     val shipped = Plan.status(data, week, current) == WeekStatus.SHIPPED
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val working = data.workingSince != null || data.workBreak != null
+    val working = data.workingSince != null || data.workBreak != null || data.workPausedAt != null
     // Re-checked on every return to the app, so granting Do Not Disturb access in Settings takes effect at once.
     var dnd by remember { mutableStateOf(com.adastra.app.notify.Work.hasDndAccess(ctx)) }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
@@ -393,8 +393,10 @@ private fun WorkControls(data: AppData, dnd: Boolean) {
             Row(Modifier.padding(top = 8.dp)) {
                 SmallChip("Back to work now") { com.adastra.app.notify.Work.endBreak(ctx, buzz = false) }
             }
+        } else if (data.workPausedAt != null) {
+            Text("Paused: Instagram is open. Close it and work picks up again.", color = Ember, fontSize = 13.sp)
         } else {
-            val since = data.workingSince ?: return@Column
+            val since = data.workStretchFrom ?: data.workingSince ?: return@Column
             val earned = com.adastra.app.notify.Work.breakLength((now - since) / 60_000)
             Text(
                 if (dnd && data.workQuieted) "Working. Do Not Disturb is on." else "Working.",
@@ -406,6 +408,11 @@ private fun WorkControls(data: AppData, dnd: Boolean) {
                 SmallChip("Lunch · ${com.adastra.app.notify.Work.LUNCH_MIN} min") { com.adastra.app.notify.Work.takeBreak(ctx, lunch = true) }
             }
         }
+        if (!com.adastra.app.usage.PhoneUsage.hasAccess(ctx)) Text(
+            "To pause work while Instagram is open, allow usage access: tap to open Settings.",
+            color = Astra.Muted, fontSize = 13.sp,
+            modifier = Modifier.padding(top = 8.dp).clickable { ctx.startActivity(com.adastra.app.usage.PhoneUsage.settingsIntent(ctx)) },
+        )
         if (!dnd) Text(
             "Do Not Disturb needs your OK once: tap to allow Ad Astra in Settings.",
             color = Astra.Muted, fontSize = 13.sp,
@@ -805,6 +812,7 @@ fun PlanGlance(data: AppData) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Label("Island $current of ${Plan.WEEKS}", Modifier.weight(1f))
             if (data.workBreak != null) Text("On a break  ", color = Ember, fontSize = 13.sp, style = Numbers)
+            else if (data.workPausedAt != null) Text("Paused  ", color = Ember, fontSize = 13.sp, style = Numbers)
             else if (data.workingSince != null) Text("Working  ", color = Ember, fontSize = 13.sp, style = Numbers)
             Text("$done/$total", color = if (complete) Astra.Ink else Ember, fontSize = 18.sp, style = Score)
         }

@@ -214,8 +214,8 @@ class Repository(private val file: File) {
 
     /** The Plan tab's work button: on now, off later, like the sleep tracker. */
     fun startWork(quieted: Boolean) = update {
-        if (it.workingSince != null || it.workBreak != null) it
-        else it.copy(workingSince = System.currentTimeMillis(), workQuieted = quieted)
+        if (it.workingSince != null || it.workBreak != null || it.workPausedAt != null) it
+        else System.currentTimeMillis().let { now -> it.copy(workingSince = now, workStretchFrom = now, workQuieted = quieted) }
     }
 
     fun setWorkQuieted(quieted: Boolean) = update { it.copy(workQuieted = quieted) }
@@ -239,7 +239,12 @@ class Repository(private val file: File) {
     /** Ends work (on a break or not). Returns the minutes logged by this last stretch. */
     fun stopWork(): Int {
         var logged = 0
-        update { d -> closeWork(d, System.currentTimeMillis()).let { (out, m) -> logged = m; out.copy(workBreak = null, workQuieted = false) } }
+        update { d ->
+            closeWork(d, System.currentTimeMillis()).let { (out, m) ->
+                logged = m
+                out.copy(workBreak = null, workQuieted = false, workPausedAt = null, workStretchFrom = null)
+            }
+        }
         return logged
     }
 
@@ -254,7 +259,21 @@ class Repository(private val file: File) {
 
     /** Ends the break and starts work again. */
     fun endWorkBreak(quieted: Boolean) = update { d ->
-        if (d.workBreak == null) d else d.copy(workBreak = null, workingSince = System.currentTimeMillis(), workQuieted = quieted)
+        if (d.workBreak == null) d
+        else System.currentTimeMillis().let { now -> d.copy(workBreak = null, workingSince = now, workStretchFrom = now, workQuieted = quieted) }
+    }
+
+    /** Instagram came on screen at [at]: the work up to then is logged, and the clock stops. */
+    fun pauseWork(at: Long) = update { d ->
+        val since = d.workingSince
+        if (since == null || d.workBreak != null) d
+        else closeWork(d, maxOf(at, since)).first.copy(workPausedAt = maxOf(at, since))
+    }
+
+    /** Instagram left the screen at [at]: the clock starts again. */
+    fun resumeWork(at: Long) = update { d ->
+        val paused = d.workPausedAt ?: return@update d
+        d.copy(workPausedAt = null, workingSince = maxOf(at, paused))
     }
 
     // ---- focus & settings ----

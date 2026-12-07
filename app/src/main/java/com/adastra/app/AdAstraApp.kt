@@ -34,8 +34,8 @@ class AdAstraApp : Application() {
         com.adastra.app.notify.WorkNotice.createChannels(this)
         com.adastra.app.notify.Work.resume(this)
         CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
-            repo.data.map { it.workingSince to it.workBreak }.distinctUntilChanged()
-                .collect { (since, br) -> com.adastra.app.notify.WorkNotice.sync(this@AdAstraApp, since, br) }
+            repo.data.map { Triple(it.workingSince, it.workBreak, it.workPausedAt != null) }.distinctUntilChanged()
+                .collect { (since, br, paused) -> com.adastra.app.notify.WorkNotice.sync(this@AdAstraApp, since, br, paused) }
         }
         CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
             repo.data.map { it.sleepingSince }.distinctUntilChanged().collect { com.adastra.app.notify.SleepNotice.sync(this@AdAstraApp, it) }
