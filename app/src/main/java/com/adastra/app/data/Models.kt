@@ -89,8 +89,14 @@ data class AppData(
     val sleepingSince: Long? = null,               // set while the sleep tracker is running
     val seenLevel: Int = 0,                        // last level shown, for the level-up screen
     val planDone: Set<String> = emptySet(),        // AppSec plan task ids ticked ("w3.1")
-    val workingSince: Long? = null,                // set while the Plan tab's work button is on
+    val workingSince: Long? = null,                // set while the Plan tab's work button is on (since the last break)
+    val workBreak: WorkBreak? = null,              // set while a break from work is running
+    val workQuieted: Boolean = false,              // the work button turned Do Not Disturb on, so it turns it off
 )
+
+/** A break from work: work picks up again at [end]. */
+@Serializable
+data class WorkBreak(val start: Long, val end: Long, val lunch: Boolean = false)
 
 object Defaults {
     fun data(): AppData = AppData(

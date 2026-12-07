@@ -31,6 +31,12 @@ class AdAstraApp : Application() {
         }
         com.adastra.app.notify.WeeklyReport.createChannel(this)
         com.adastra.app.notify.SleepNotice.createChannel(this)
+        com.adastra.app.notify.WorkNotice.createChannels(this)
+        com.adastra.app.notify.Work.resume(this)
+        CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
+            repo.data.map { it.workingSince to it.workBreak }.distinctUntilChanged()
+                .collect { (since, br) -> com.adastra.app.notify.WorkNotice.sync(this@AdAstraApp, since, br) }
+        }
         CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
             repo.data.map { it.sleepingSince }.distinctUntilChanged().collect { com.adastra.app.notify.SleepNotice.sync(this@AdAstraApp, it) }
         }

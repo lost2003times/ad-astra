@@ -115,6 +115,15 @@ fun PlanScreen(repo: Repository) {
     val done = Plan.done(data, week)
     val total = week.tasks.size
     val shipped = Plan.status(data, week, current) == WeekStatus.SHIPPED
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val working = data.workingSince != null || data.workBreak != null
+    // Re-checked on every return to the app, so granting Do Not Disturb access in Settings takes effect at once.
+    var dnd by remember { mutableStateOf(com.adastra.app.notify.Work.hasDndAccess(ctx)) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        dnd = com.adastra.app.notify.Work.hasDndAccess(ctx)
+        com.adastra.app.notify.Work.refresh(ctx)
+        onPauseOrDispose { }
+    }
     LaunchedEffect(saved) { if (saved != null) { delay(4000); saved = null } }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 16.dp)) {
@@ -136,24 +145,20 @@ fun PlanScreen(repo: Repository) {
                         color = Astra.Muted, fontSize = 13.sp,
                     )
                 }
-                if (isCurrent) WorkPill(data.workingSince != null) {
-                    if (data.workingSince == null) repo.startWork()
+                if (isCurrent) WorkPill(working) {
+                    if (!working) com.adastra.app.notify.Work.start(ctx)
                     else {
-                        val m = repo.stopWork()
-                        saved = if (m > 0) "Saved. Hours stay hidden until Sunday night." else null
+                        val wasOnBreak = data.workBreak != null
+                        val m = com.adastra.app.notify.Work.stop(ctx)
+                        saved = if (m > 0 || wasOnBreak) "Saved. Hours stay hidden until Sunday night." else null
                     }
                 }
             }
         }
         item {
-            val since = data.workingSince
-            val line = when {
-                !isCurrent -> null
-                since != null -> "Working since " + java.time.Instant.ofEpochMilli(since).atZone(java.time.ZoneId.systemDefault()).format(clock)
-                else -> saved
-            }
-            if (line != null) Text(
-                line, color = if (since != null) Ember else Astra.Muted, fontSize = 13.sp,
+            if (isCurrent && working) WorkControls(data, dnd)
+            else if (isCurrent && saved != null) Text(
+                saved!!, color = Astra.Muted, fontSize = 13.sp,
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
             )
         }
@@ -365,6 +370,57 @@ private fun DrawScope.drawStar(center: Offset, radius: Float, color: Color, alph
     path.close()
     drawCircle(color, radius * 1.8f, center, alpha = 0.12f * alpha)
     drawPath(path, color, alpha = alpha.coerceIn(0f, 1f))
+}
+
+/**
+ * Under the work button while it's on: the break buttons, or the running break with a way back.
+ * The break you get grows with the time worked since the last one; lunch is always 30 min.
+ */
+@Composable
+private fun WorkControls(data: AppData, dnd: Boolean) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val br = data.workBreak
+    // Ticks once a minute so the earned break and the break's end stay current.
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(data.workingSince, br) { while (true) { now = System.currentTimeMillis(); delay(30_000) } }
+    val at = { ms: Long -> java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).format(clock) }
+    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp)) {
+        if (br != null) {
+            Text(
+                (if (br.lunch) "Lunch" else "Break") + " until ${at(br.end)}. The phone vibrates, then work picks up again.",
+                color = Ember, fontSize = 13.sp,
+            )
+            Row(Modifier.padding(top = 8.dp)) {
+                SmallChip("Back to work now") { com.adastra.app.notify.Work.endBreak(ctx, buzz = false) }
+            }
+        } else {
+            val since = data.workingSince ?: return@Column
+            val earned = com.adastra.app.notify.Work.breakLength((now - since) / 60_000)
+            Text(
+                if (dnd && data.workQuieted) "Working. Do Not Disturb is on." else "Working.",
+                color = Ember, fontSize = 13.sp,
+            )
+            Row(Modifier.padding(top = 8.dp)) {
+                SmallChip("Break · $earned min") { com.adastra.app.notify.Work.takeBreak(ctx, lunch = false) }
+                Spacer(Modifier.width(8.dp))
+                SmallChip("Lunch · ${com.adastra.app.notify.Work.LUNCH_MIN} min") { com.adastra.app.notify.Work.takeBreak(ctx, lunch = true) }
+            }
+        }
+        if (!dnd) Text(
+            "Do Not Disturb needs your OK once: tap to allow Ad Astra in Settings.",
+            color = Astra.Muted, fontSize = 13.sp,
+            modifier = Modifier.padding(top = 8.dp).clickable { ctx.startActivity(com.adastra.app.notify.Work.dndSettingsIntent()) },
+        )
+    }
+}
+
+@Composable
+private fun SmallChip(text: String, onClick: () -> Unit) {
+    Box(
+        Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).border(1.5.dp, Astra.Line, RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick).padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, color = Astra.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, style = Numbers) }
 }
 
 /** The work button: tap when you start, tap when you stop. No clock. */
@@ -748,7 +804,8 @@ fun PlanGlance(data: AppData) {
     Card(Modifier.clickable(enabled = pager != null) { scope.launch { pager?.animateScrollToPage(Tab.Plan.ordinal) } }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Label("Island $current of ${Plan.WEEKS}", Modifier.weight(1f))
-            if (data.workingSince != null) Text("Working  ", color = Ember, fontSize = 13.sp, style = Numbers)
+            if (data.workBreak != null) Text("On a break  ", color = Ember, fontSize = 13.sp, style = Numbers)
+            else if (data.workingSince != null) Text("Working  ", color = Ember, fontSize = 13.sp, style = Numbers)
             Text("$done/$total", color = if (complete) Astra.Ink else Ember, fontSize = 18.sp, style = Score)
         }
         BrushBar(if (total == 0) 0f else done.toFloat() / total, if (complete) Astra.Ink else Astra.Signal, Modifier.padding(top = 8.dp))

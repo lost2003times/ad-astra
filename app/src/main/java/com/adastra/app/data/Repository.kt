@@ -213,18 +213,48 @@ class Repository(private val file: File) {
 
 
     /** The Plan tab's work button: on now, off later, like the sleep tracker. */
-    fun startWork() = update { if (it.workingSince != null) it else it.copy(workingSince = System.currentTimeMillis()) }
+    fun startWork(quieted: Boolean) = update {
+        if (it.workingSince != null || it.workBreak != null) it
+        else it.copy(workingSince = System.currentTimeMillis(), workQuieted = quieted)
+    }
+
+    fun setWorkQuieted(quieted: Boolean) = update { it.copy(workQuieted = quieted) }
 
     /**
-     * Ends a work block and logs it as study on the day it started (ticking the Study habit).
-     * Under a minute is dropped as a mistap; a forgotten button is capped at 16 hours. Returns the minutes logged.
+     * Logs the stretch of work since [AppData.workingSince] as study on the day it started (ticking the
+     * Study habit). Under a minute is dropped as a mistap; a forgotten button is capped at 16 hours.
      */
-    fun stopWork(): Int {
-        val from = _data.value.workingSince ?: return 0
-        val minutes = ((System.currentTimeMillis() - from) / 60_000).toInt().coerceIn(0, 16 * 60)
+    private fun closeWork(d: AppData, now: Long): Pair<AppData, Int> {
+        val from = d.workingSince ?: return d to 0
+        val minutes = ((now - from) / 60_000).toInt().coerceIn(0, 16 * 60)
         val s = if (minutes >= 1) Session(UUID.randomUUID().toString(), KIND_STUDY, appDayOf(from).toString(), from, minutes) else null
-        update { d -> withHourTick(d.copy(workingSince = null, sessions = if (s != null) d.sessions + s else d.sessions), s) }
-        return if (s != null) minutes else 0
+        val out = d.copy(
+            workingSince = null,
+            sessions = if (s != null) d.sessions + s else d.sessions,
+            focusRuns = if (s != null) (d.focusRuns + FocusRun(from, now)).takeLast(500) else d.focusRuns,
+        )
+        return withHourTick(out, s) to (if (s != null) minutes else 0)
+    }
+
+    /** Ends work (on a break or not). Returns the minutes logged by this last stretch. */
+    fun stopWork(): Int {
+        var logged = 0
+        update { d -> closeWork(d, System.currentTimeMillis()).let { (out, m) -> logged = m; out.copy(workBreak = null, workQuieted = false) } }
+        return logged
+    }
+
+    /** Pauses work for a break of [minutes]: the work so far is logged, and work picks up again when it ends. */
+    fun startWorkBreak(minutes: Int, lunch: Boolean): WorkBreak? {
+        if (_data.value.workingSince == null) return null
+        val now = System.currentTimeMillis()
+        val b = WorkBreak(now, now + minutes * 60_000L, lunch)
+        update { d -> closeWork(d, now).first.copy(workBreak = b, workQuieted = false) }
+        return b
+    }
+
+    /** Ends the break and starts work again. */
+    fun endWorkBreak(quieted: Boolean) = update { d ->
+        if (d.workBreak == null) d else d.copy(workBreak = null, workingSince = System.currentTimeMillis(), workQuieted = quieted)
     }
 
     // ---- focus & settings ----

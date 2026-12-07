@@ -10,6 +10,15 @@
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
+    <!-- The work button puts the phone on Do Not Disturb; the user allows this in Settings -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <!-- A break ends with a vibration, no sound -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- So a break ends, and work picks up again, on time -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
     <!-- To show app names next to their screen time -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
@@ -49,6 +58,10 @@
 
         <receiver
             android:name=".notify.SleepReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".notify.WorkReceiver"
             android:exported="false" />
 
         <receiver
