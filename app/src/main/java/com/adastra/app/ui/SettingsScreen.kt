@@ -169,7 +169,7 @@ fun SettingsScreen(repo: Repository) {
         item {
             Section("Progress file") {
                 Hint(
-                    "A summary of your plan ticks and hours, kept in a file you pick (choose Google Drive) so your goals can be " +
+                    "A summary of your plan ticks and hours, kept in a file in your Google Drive (in the picker: ☰, then Drive) so your goals can be " +
                         "updated from the PC without plugging the phone in. The open week's study stays hidden in it.",
                 )
                 val on = s.progressUri != null
@@ -198,6 +198,11 @@ fun SettingsScreen(repo: Repository) {
                     }
                 }
                 exportNote?.let { Hint(it, Modifier.padding(top = 4.dp)) }
+                // Only a Drive file reaches the PC. Anything else (Downloads, phone storage) stays on the phone.
+                if (on && s.progressUri?.contains("com.google.android.apps.docs") != true) Text(
+                    "This file is on the phone only, so the PC can't read it. Tap Choose another file, then in the picker tap ☰ and pick Drive.",
+                    color = Astra.Signal, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp),
+                )
             }
         }
         item {
