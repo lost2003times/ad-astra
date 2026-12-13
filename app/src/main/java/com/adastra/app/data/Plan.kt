@@ -30,11 +30,11 @@ object Plan {
     val phases = listOf(
         PlanPhase(
             "Finish the MSc, break it and fix it", 1..13, "30 Nov – 7 Mar",
-            "Dissertation submitted, Authentication to XSS to the server-side labs written up with fixes, a Semgrep rule, n8n running, one OWASP Dublin meetup",
+            "Dissertation submitted, Authentication to XSS labs written up with fixes, JWT and OAuth done, a PQC threat model, a code review, a Semgrep rule, one OWASP Dublin meetup",
         ),
         PlanPhase(
             "Build and ship", 14..26, "8 Mar – 6 Jun",
-            "Flagship A public, a threat model, the JWT write-up tied to the dissertation, Ollama running, CV and profiles ready by 6 June, applications going out",
+            "LLM attack labs, Flagship A public with Trivy, Terraform and Kubernetes scans, an AWS threat model, CV and profiles ready by 6 June, applications going out",
         ),
         PlanPhase(
             "The AI edge and BSCP", 27..39, "7 Jun – 5 Sep",
@@ -88,24 +88,25 @@ object Plan {
         7 to listOf(
             "XSS labs: half the Practitioner ones",
             "First custom Semgrep rule: an injection or IDOR pattern in Flask code",
+            "STRIDE threat model of your PQC tool: data-flow diagram, threats and fixes, on GitHub",
         ),
         8 to listOf(
             "XSS labs: the rest (1 h time box each, then the solution)",
             "Juice Shop and crAPI running locally in Docker",
+            "Python security tool: a script that automates blind SQL injection extraction",
         ),
         9 to listOf(
             "OS command injection labs",
             "Path traversal labs",
-            "Semgrep on OWASP Juice Shop: 10 findings triaged, true or false positive",
+            "Code review of Juice Shop: 10 Semgrep findings checked in the code, each real one written up with its fix",
         ),
         10 to listOf(
-            "SSRF labs",
-            "XXE labs",
-            "n8n self-hosted in Docker",
+            "JWT labs",
+            "JWT write-up that ties web crypto to your PQC dissertation",
         ),
         11 to listOf(
-            "File upload labs",
-            "One n8n automation of your own work (for example: a solved lab becomes an Obsidian note)",
+            "OAuth authentication labs",
+            "OAuth/OIDC login flow diagram, with where each attack hits",
         ),
         12 to listOf(
             "Every carry-over cleared",
@@ -119,8 +120,9 @@ object Plan {
         ),
         // ---- Phase 2: build things, keep the labs going
         14 to listOf(
-            "Business logic labs",
-            "Ollama running a local model, used on one write-up draft (nothing private leaves the PC)",
+            "Web LLM attacks labs",
+            "OWASP Top 10 for LLM Applications: a paragraph per risk in your words",
+            "Ollama running a local model (Flagship B runs on it), nothing private leaves the PC",
         ),
         15 to listOf(
             "Race conditions labs",
@@ -142,7 +144,7 @@ object Plan {
             "Flashcard deck started: cause, sign and fix for every vuln",
         ),
         19 to listOf(
-            "Flagship A: GitHub Actions running Semgrep, gitleaks and a dependency scan on a vulnerable app",
+            "Flagship A: GitHub Actions running Semgrep, gitleaks, Trivy and a dependency scan on a vulnerable app",
             "Build fails on high findings",
         ),
         20 to listOf(
@@ -150,24 +152,26 @@ object Plan {
             "3 PortSwigger mystery labs, done cold",
         ),
         21 to listOf(
-            "JWT labs",
-            "JWT write-up that ties web crypto to your PQC dissertation",
+            "SSRF labs",
+            "XXE labs",
         ),
         22 to listOf(
-            "OAuth authentication labs",
-            "OAuth/OIDC login flow diagram, with where each attack hits",
+            "File upload labs",
+            "SAML attacks write-up: how signature wrapping works, building on XXE",
         ),
         23 to listOf(
             "Insecure deserialization labs",
             "Server-side template injection labs",
+            "Terraform: a small AWS app deployed, scanned with Checkov in Flagship A's pipeline",
         ),
         24 to listOf(
-            "Juice Shop threat model: data-flow diagram, STRIDE table, top 5 risks with fixes",
+            "AWS stack threat model: data-flow diagram, STRIDE table, top 5 risks with fixes",
             "5 messages to Dublin security people asking for a 15-minute chat",
         ),
         25 to listOf(
             "Flagship A finished: README and screenshots",
             "Blog post: what the pipeline caught",
+            "Kubernetes: Juice Shop on a local kind cluster, scanned with Trivy and kube-bench",
         ),
         26 to listOf(
             "CV rewritten for AppSec",
@@ -176,8 +180,7 @@ object Plan {
         ),
         // ---- Phase 3: the AI edge, and BSCP once you're ready for it
         27 to listOf(
-            "Web LLM attacks labs",
-            "OWASP Top 10 for LLM Applications: a paragraph per risk in your words",
+            "Business logic labs",
         ),
         28 to listOf(
             "Every carry-over cleared",
@@ -232,6 +235,7 @@ object Plan {
         ),
         41 to listOf(
             "2 more bounty sessions, or one privately reported vuln from an open-source code review",
+            "3 TryHackMe incident response rooms",
         ),
         42 to listOf(
             "Applied to every Irish cyber graduate scheme for 2028 starts (they close by late October)",
@@ -277,7 +281,7 @@ object Plan {
                 else -> null
             },
             if (n in 14..51) when (n % 3) {
-                0 -> "One Hack The Box or TryHackMe machine (the Active Directory path counts)"
+                0 -> "One code review challenge: spot the bug in a snippet, write the fix"
                 1 -> "LinkedIn post: one write-up or project, in your own words"
                 else -> if (n >= 27) "One timed practical coding problem in Python" else null
             } else null,
@@ -367,7 +371,7 @@ object Plan {
     /** The standing task for the first half of the year. */
     const val PYTHON =
         "Standing: 100 Days of Code (Angela Yu), 3–4 h a week inside the 20: videos on the bus, code on study days. " +
-            "Skip the games, Tkinter, data science and styling days."
+            "Skip the games, Tkinter, data science and styling days. In the XSS weeks (6–8), 1 h of it goes to javascript.info Part 1 instead."
 
     /** How labs are done, all year. */
     const val LABS =
