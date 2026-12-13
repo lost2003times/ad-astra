@@ -8,6 +8,7 @@ import com.adastra.app.notify.Reminder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -32,6 +33,13 @@ class AdAstraApp : Application() {
         com.adastra.app.notify.WeeklyReport.createChannel(this)
         com.adastra.app.notify.SleepNotice.createChannel(this)
         com.adastra.app.notify.WorkNotice.createChannels(this)
+        // Keep the progress file current: a few seconds after any change, off the main thread.
+        @OptIn(kotlinx.coroutines.FlowPreview::class)
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            repo.data.debounce(5_000).collect { d ->
+                if (d.settings.progressUri != null) com.adastra.app.notify.ProgressExport.write(this@AdAstraApp, d)
+            }
+        }
         com.adastra.app.notify.Work.resume(this)
         CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
             repo.data.map { Triple(it.workingSince, it.workBreak, it.workPausedAt != null) }.distinctUntilChanged()

@@ -63,6 +63,16 @@ fun SettingsScreen(repo: Repository) {
     val archived = data.habits.filter { it.archived }
     val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     fun reschedule() = Reminder.schedule(ctx, repo.data.value.settings)
+    var exportNote by remember { mutableStateOf<String?>(null) }
+    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/markdown")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        ctx.contentResolver.takePersistableUriPermission(
+            uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+        )
+        repo.updateSettings { it.copy(progressUri = uri.toString()) }
+        val ok = com.adastra.app.notify.ProgressExport.write(ctx, repo.data.value)
+        exportNote = if (ok) "Written. It updates by itself from now on." else "Couldn't write to that file. Try choosing it again."
+    }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
         item { ScreenTitle("Setup", null) }
@@ -157,9 +167,43 @@ fun SettingsScreen(repo: Repository) {
             }
         }
         item {
+            Section("Progress file") {
+                Hint(
+                    "A summary of your plan ticks and hours, kept in a file you pick (choose Google Drive) so your goals can be " +
+                        "updated from the PC without plugging the phone in. The open week's study stays hidden in it.",
+                )
+                val on = s.progressUri != null
+                Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (on) "Choose another file" else "Choose a file",
+                        color = Astra.Signal, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        modifier = Modifier.clickable { pickFile.launch("ad-astra-progress.md") }.padding(vertical = 6.dp),
+                    )
+                    if (on) {
+                        Spacer(Modifier.padding(start = 20.dp))
+                        Text(
+                            "Write now", color = Astra.Text, fontSize = 15.sp,
+                            modifier = Modifier.clickable {
+                                exportNote = if (com.adastra.app.notify.ProgressExport.write(ctx, repo.data.value)) "Written." else "Couldn't write. Choose the file again."
+                            }.padding(vertical = 6.dp),
+                        )
+                        Spacer(Modifier.padding(start = 20.dp))
+                        Text(
+                            "Stop", color = Astra.Muted, fontSize = 15.sp,
+                            modifier = Modifier.clickable {
+                                repo.updateSettings { it.copy(progressUri = null) }
+                                exportNote = "Stopped. The file stays where it is."
+                            }.padding(vertical = 6.dp),
+                        )
+                    }
+                }
+                exportNote?.let { Hint(it, Modifier.padding(top = 4.dp)) }
+            }
+        }
+        item {
             Section("About") {
                 Text("Ad astra per aspera: to the stars through difficulties.", color = Astra.Text, fontFamily = Serif, fontSize = 16.sp)
-                Hint("Your data is stored only on this phone.", Modifier.padding(top = 6.dp))
+                Hint("Your data is stored only on this phone, apart from the progress file if you turn it on.", Modifier.padding(top = 6.dp))
             }
             Spacer(Modifier.height(16.dp))
         }

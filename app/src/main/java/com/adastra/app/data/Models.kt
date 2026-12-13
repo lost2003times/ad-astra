@@ -50,6 +50,7 @@ data class Settings(
     val newsOn: Boolean = true,
     val newsHour: Int = 8,
     val newsMinute: Int = 0,
+    val progressUri: String? = null,   // file (usually in Google Drive) the app keeps a progress summary in
 )
 
 /** A block of logged time: "study" or "shift". */
