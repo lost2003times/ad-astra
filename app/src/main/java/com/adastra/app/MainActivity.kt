@@ -68,6 +68,13 @@ class MainActivity : ComponentActivity() {
     /** A tab a notification asked to open (consumed once shown). */
     private val openTab = mutableStateOf<String?>(null)
 
+    /** Leaving the app: write the progress file now, so a quick swipe-away doesn't lose the last change. */
+    override fun onStop() {
+        super.onStop()
+        val ctx = applicationContext
+        Thread { com.adastra.app.notify.ProgressExport.write(ctx) }.start()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         openTab.value = intent.getStringExtra(NewsAlarm.EXTRA_OPEN_TAB)

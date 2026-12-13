@@ -84,5 +84,8 @@ class WeeklyReportReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         WeeklyReport.show(context)
         WeeklyReport.schedule(context)
+        // Last week's study unlocked on Sunday night: put it in the progress file too.
+        val pending = goAsync()
+        Thread { try { ProgressExport.write(context) } finally { pending.finish() } }.start()
     }
 }

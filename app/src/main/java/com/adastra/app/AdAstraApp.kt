@@ -36,7 +36,7 @@ class AdAstraApp : Application() {
         // Keep the progress file current: a few seconds after any change, off the main thread.
         @OptIn(kotlinx.coroutines.FlowPreview::class)
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            repo.data.debounce(5_000).collect { d ->
+            repo.data.debounce(2_000).collect { d ->
                 if (d.settings.progressUri != null) com.adastra.app.notify.ProgressExport.write(this@AdAstraApp, d)
             }
         }
