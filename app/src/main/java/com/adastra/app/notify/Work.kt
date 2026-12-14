@@ -49,21 +49,58 @@ object Work {
     fun dndSettingsIntent(): Intent =
         Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-    /**
-     * Turns Do Not Disturb on (priority only, so your own exceptions like alarms still come through).
-     * Returns true only if this turned it on; if it was already on, it's left for you to turn off.
-     */
+    // Work has its own Do Not Disturb mode, "Ad Astra: working", switched on and off by the app.
+    // Since Android 15 (and Samsung's Modes) an app can't reliably flip the phone's main Do Not Disturb,
+    // but it can run its own mode. It never touches a Do Not Disturb you turned on yourself.
+    private const val RULE_URI = "adastra://work"
+    private const val PREFS = "work"
+
+    /** The id of the app's own Do Not Disturb mode, created the first time it's needed. */
+    private fun ruleId(ctx: Context): String? {
+        if (Build.VERSION.SDK_INT < 29 || !hasDndAccess(ctx)) return null
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.getString("rule", null)?.let { id -> if (nm.getAutomaticZenRule(id) != null) return id }
+        return try {
+            val rule = android.app.AutomaticZenRule(
+                "Ad Astra: working", null, android.content.ComponentName(ctx, MainActivity::class.java),
+                android.net.Uri.parse(RULE_URI), null, NotificationManager.INTERRUPTION_FILTER_PRIORITY, true,
+            )
+            nm.addAutomaticZenRule(rule).also { prefs.edit().putString("rule", it).apply() }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun setRule(ctx: Context, on: Boolean): Boolean {
+        val id = ruleId(ctx) ?: return false
+        return try {
+            val state = if (on) android.service.notification.Condition.STATE_TRUE else android.service.notification.Condition.STATE_FALSE
+            ctx.getSystemService(NotificationManager::class.java).setAutomaticZenRuleState(
+                id, android.service.notification.Condition(android.net.Uri.parse(RULE_URI), if (on) "Working" else "Not working", state),
+            )
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Turns work's Do Not Disturb on. Returns true if it's on. */
     private fun quiet(ctx: Context): Boolean {
         if (!hasDndAccess(ctx)) return false
+        if (Build.VERSION.SDK_INT >= 29) return setRule(ctx, true)
+        // Older Android: flip the main setting, only if it was off.
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL) return false
         nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
         return true
     }
 
-    /** Turns Do Not Disturb back off, if work turned it on and it's still in that state. */
+    /** Turns work's Do Not Disturb off again. A Do Not Disturb you turned on yourself stays on. */
     private fun loud(ctx: Context) {
-        if (!repo(ctx).data.value.workQuieted || !hasDndAccess(ctx)) return
+        if (!hasDndAccess(ctx)) return
+        if (Build.VERSION.SDK_INT >= 29) { setRule(ctx, false); return }
+        if (!repo(ctx).data.value.workQuieted) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (nm.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_PRIORITY) {
             nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
@@ -108,7 +145,10 @@ object Work {
     /** Back in the app: if Do Not Disturb access was just granted while working, go quiet now. */
     fun refresh(ctx: Context) {
         val d = repo(ctx).data.value
-        if (d.workingSince != null && d.workBreak == null && !d.workQuieted && quiet(ctx)) repo(ctx).setWorkQuieted(true)
+        val working = (d.workingSince != null || d.workPausedAt != null) && d.workBreak == null
+        if (!working) return
+        // Android 10+: make sure work's own mode is on (safe to repeat). Older: only if work hasn't turned it on yet.
+        if ((Build.VERSION.SDK_INT >= 29 || !d.workQuieted) && quiet(ctx)) { if (!d.workQuieted) repo(ctx).setWorkQuieted(true) }
     }
 
     /** After the app restarts: finish a break that ran out meanwhile, or re-arm its alarm. */
