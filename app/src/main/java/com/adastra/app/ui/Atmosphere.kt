@@ -4,6 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
@@ -56,7 +59,8 @@ private fun clock(): State<Float> = produceState(0f) {
 
 private val rnd = Random(4)
 /** x, y (0..0.5 of height), size, twinkle phase. */
-private val stars = List(80) { floatArrayOf(rnd.nextFloat(), rnd.nextFloat() * 0.5f, 0.3f + rnd.nextFloat(), rnd.nextFloat() * TAU) }
+// Kept so the towns below are laid out as before (they share the random sequence).
+@Suppress("unused") private val oldStars = List(80) { floatArrayOf(rnd.nextFloat(), rnd.nextFloat() * 0.5f, 0.3f + rnd.nextFloat(), rnd.nextFloat() * TAU) }
 /** longitude, depth (0 = horizon), brightness, twinkle phase; clustered like towns. */
 private val cities: List<FloatArray> = buildList {
     repeat(26) {
@@ -78,9 +82,8 @@ private val cities: List<FloatArray> = buildList {
 fun AtmosphereBackground(modifier: Modifier = Modifier, still: Boolean = false) {
     if (still) {
         // Drawn once: for frosted backdrops, where motion would cost frames and not show.
-        val sun = androidx.compose.runtime.remember { sunNow() }
-        val moon = androidx.compose.runtime.remember { Sky.moon() }
-        Canvas(modifier.fillMaxSize()) { drawOrbit(Astra.theme, 0f, sun, moon) }
+        val sky = androidx.compose.runtime.remember { skyAt(java.time.Instant.now()) }
+        Canvas(modifier.fillMaxSize()) { drawOrbit(Astra.theme, 0f, sky, 0f) }
         return
     }
     val time = clock()
@@ -88,11 +91,48 @@ fun AtmosphereBackground(modifier: Modifier = Modifier, still: Boolean = false) 
     val minute = androidx.compose.runtime.produceState(System.currentTimeMillis() / 60_000) {
         while (true) { kotlinx.coroutines.delay(15_000); value = System.currentTimeMillis() / 60_000 }
     }
-    val sky = androidx.compose.runtime.remember(minute.value) { sunNow() to Sky.moon() }
-    Canvas(modifier.fillMaxSize()) { drawOrbit(Astra.theme, time.value, sky.first, sky.second) }
+    val sky = androidx.compose.runtime.remember(minute.value) { skyAt(java.time.Instant.now()) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(minute.value / 60) { SpaceWeather.refresh(ctx) }
+    val kpList by SpaceWeather.kp.collectAsState()
+    val kp = remember(kpList, minute.value) { SpaceWeather.kpAt(kpList) }
+    Canvas(modifier.fillMaxSize()) { drawOrbit(Astra.theme, time.value, sky, kp) }
 }
 
-private fun DrawScope.drawOrbit(th: AppTheme, sec: Float, sun: Sun, moon: Sky.Moon) {
+/** Everything in the real sky at one moment. */
+class SkyNow(val sun: Sun, val moon: Sky.Moon, val stars: FloatArray, val shower: Triple<Sky.Shower, Float, Sky.Body>?) {
+    /**
+     * The stars ready to draw, worked out once a minute: for each visible one, x as a fraction of
+     * the width, height as a fraction of the sky, alpha, radius in dp, and colour (0 orange, 1 blue, 2 white).
+     */
+    val points: FloatArray = run {
+        val moonUp = if (moon.pos.alt > 0) moon.lit.toFloat() else 0f
+        val limit = 4.4f - moonUp * 1.4f
+        val out = ArrayList<Float>()
+        for (i in 0 until Sky.STARS.size / 3) {
+            val mag = Sky.STARS[i * 3 + 2]
+            val alt = stars[i * 2]
+            if (mag > limit || alt < 0.5f) continue
+            val xf = 0.5f + (stars[i * 2 + 1] - 180f) / 150f
+            if (xf < -0.01f || xf > 1.01f) continue
+            out += xf; out += alt / 90f * 0.97f
+            out += ((limit + 0.4f - mag) / 4.2f).coerceIn(0.3f, 1f) * smooth(0f, 10f, alt)
+            out += (2.4f - mag * 0.42f).coerceAtLeast(0.75f) * 0.68f
+            out += (Sky.TINT[i] ?: 2).toFloat()
+        }
+        out.toFloatArray()
+    }
+}
+
+fun skyAt(t: java.time.Instant) = SkyNow(
+    sunNow(t.atZone(java.time.ZoneId.of("Europe/Dublin"))), Sky.moon(t), Sky.stars(t), Sky.shower(t),
+)
+
+private val starColors = arrayOf(Color(0xFFFFD2A8), Color(0xFFCFE0FF), Color(0xFFF0F2FF))
+
+private fun DrawScope.drawOrbit(th: AppTheme, sec: Float, sky: SkyNow, kp: Float) {
+    val sun = sky.sun
+    val moon = sky.moon
     val w = size.width
     val h = size.height
     val d = density
@@ -111,14 +151,25 @@ private fun DrawScope.drawOrbit(th: AppTheme, sec: Float, sun: Sun, moon: Sky.Mo
     val top = lerp(th.bg0, Color(0xFF0E2257), day)
     val bot = lerp(lerp(th.bg1, Color(0xFF3A66C4), day), Color(0xFF5A3C78), tw * 0.5f)
     drawRect(Brush.verticalGradient(0f to top, (hz / (h * 0.75f)) to bot, 1f to bot, endY = h * 0.75f))
-    for (s in stars) {
-        val a = (0.25f + 0.4f * s[2]) * (0.6f + 0.4f * sin(t * 3 + s[3])) * (1 - s[1] * 1.6f) * (1 - day * 0.92f)
-        if (a > 0f) drawCircle(Color(0xFFE1E6FF).copy(alpha = a.coerceAtMost(1f)), s[2] * d * 0.6f, Offset(s[0] * w, s[1] * h))
+    // The real stars, where they are over Dublin now, as seen facing south. They come out as the
+    // sky darkens, the faint ones only when the moon isn't bright, and dim towards the horizon.
+    val dark = 1f - smooth(-13f, -3f, e)
+    if (dark > 0.01f) {
+        val pts = sky.points
+        var j = 0
+        while (j < pts.size) {
+            val c = Offset(pts[j] * w, hz - pts[j + 1] * hz)
+            val a = (pts[j + 2] * dark * (0.82f + 0.18f * sin(t * 5 + j * 0.37f))).coerceAtMost(1f)
+            drawCircle(starColors[pts[j + 4].toInt()].copy(alpha = a), pts[j + 3] * d, c)
+            j += 5
+        }
+        drawAurora(kp, dark, t, w, h)
+        sky.shower?.let { drawMeteors(it, sec, dark, w, h, hz) }
     }
 
     // The sun moves left to right with the hour and rises above the horizon by its height.
     val sx = w * (0.5f + (sun.hourAngle / (PI.toFloat() / 2)).coerceIn(-1.3f, 1.3f) * 0.42f)
-    val sy = hz - skyHeight(e) * h * 0.34f
+    val sy = hz - skyHeight(e) * clearBand(hz, h)
 
     // Blue rim of air along the limb.
     drawRect(
@@ -205,7 +256,7 @@ private fun DrawScope.drawMoon(m: Sky.Moon, hz: Float, day: Float) {
     val w = size.width
     val h = size.height
     val x = w * (0.5f + (m.pos.hourAngle.toFloat() / (PI.toFloat() / 2)).coerceIn(-1.3f, 1.3f) * 0.42f)
-    val y = hz - skyHeight(alt) * h * 0.34f
+    val y = hz - skyHeight(alt) * clearBand(hz, h)
     val c = Offset(x, y)
     val r = 13f * density
     val k = m.lit.toFloat()
@@ -260,4 +311,80 @@ private val maria = listOf(
 private fun skyHeight(alt: Float): Float {
     val a = alt.coerceAtLeast(-8f)
     return if (a <= 0f) a / 40f else (44f * kotlin.math.tanh(a / 44f)) / 40f
+}
+
+/**
+ * How far above the horizon the sun and moon may climb: up to just under the big numbers and the
+ * writing at the top of Today, so text never sits on them.
+ */
+private fun clearBand(hz: Float, h: Float) = (hz - h * 0.355f) / 1.01f
+
+/** A star's place on screen, facing south: azimuth across (150 degrees of sky wide), altitude up to the top. */
+private fun starXY(alt: Float, az: Float, w: Float, hz: Float): Pair<Float, Float> =
+    w * (0.5f + (az - 180f) / 150f) to hz - alt / 90f * hz * 0.97f
+
+/**
+ * The northern lights, when NOAA's forecast says they could reach Ireland: from about Kp 5 a faint
+ * green glow along the top of the sky, growing and climbing with stronger storms.
+ */
+private fun DrawScope.drawAurora(kp: Float, dark: Float, t: Float, w: Float, h: Float) {
+    val k = smooth(4.6f, 7.5f, kp) * dark
+    if (k < 0.02f) return
+    // A soft green band across the top of the sky, red-violet at its upper edge.
+    val band = h * (0.14f + 0.12f * k)
+    drawRect(
+        Brush.verticalGradient(
+            0f to Color(0xFFB45AC8).copy(alpha = 0.10f * k), 0.3f to Color(0xFF4CE8A0).copy(alpha = 0.20f * k),
+            1f to Color.Transparent, endY = band * 1.3f,
+        ),
+        size = androidx.compose.ui.geometry.Size(w, band * 1.3f), blendMode = BlendMode.Screen,
+    )
+    // Thin rays in it that drift and shimmer, like the folds of the curtain.
+    for (i in 0 until 22) {
+        val phase = i * 2.39f
+        val cx = w * ((i + 0.5f) / 22f) + sin(t * 0.35f + phase) * w * 0.03f
+        val hh = band * (0.6f + 0.4f * sin(t * 0.8f + phase * 1.3f).let { it * it })
+        val a = (0.10f + 0.10f * sin(t * 1.1f + phase)) * k
+        drawRect(
+            Brush.verticalGradient(
+                0f to Color(0xFFC46AD8).copy(alpha = a * 0.6f), 0.35f to Color(0xFF6CFFC0).copy(alpha = a),
+                1f to Color.Transparent, endY = hh,
+            ),
+            topLeft = Offset(cx - w * 0.008f, 0f), size = androidx.compose.ui.geometry.Size(w * 0.016f, hh),
+            blendMode = BlendMode.Screen,
+        )
+    }
+}
+
+/**
+ * Meteors on the nights of a real shower: now and then a streak flies out from the direction of
+ * the shower's radiant, more often near the peak.
+ */
+private fun DrawScope.drawMeteors(sh: Triple<Sky.Shower, Float, Sky.Body>, sec: Float, dark: Float, w: Float, h: Float, hz: Float) {
+    val (shower, strength, radiant) = sh
+    if (radiant.alt < -15 || dark < 0.3f) return
+    val rate = shower.zhr * strength * (if (radiant.alt > 0) 1f else 0.4f)
+    val period = (600f / rate).coerceIn(8f, 90f)
+    val slot = kotlin.math.floor(sec / period).toInt()
+    val rng = Random(slot * 7919 + shower.month * 31 + shower.day)
+    val start = slot * period + rng.nextFloat() * period * 0.6f
+    val dur = 0.6f + rng.nextFloat() * 0.4f
+    val p = (sec - start) / dur
+    if (p < 0f || p > 1f) return
+    val (rx, ry) = starXY(radiant.alt.toFloat(), radiant.az.toFloat(), w, hz)
+    val sx = w * (0.1f + rng.nextFloat() * 0.8f)
+    val sy = h * (0.06f + rng.nextFloat() * 0.3f)
+    var dx = sx - rx; var dy = sy - ry
+    val len = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+    dx /= len; dy /= len
+    val travel = w * (0.12f + rng.nextFloat() * 0.12f)
+    val head = Offset(sx + dx * travel * p, sy + dy * travel * p)
+    val tailLen = travel * 0.55f * min(1f, p * 3f)
+    val tail = Offset(head.x - dx * tailLen, head.y - dy * tailLen)
+    val a = sin(PI.toFloat() * p) * dark
+    drawLine(
+        Brush.linearGradient(listOf(Color.Transparent, Color(0xFFF4F6FF).copy(alpha = a)), start = tail, end = head),
+        tail, head, strokeWidth = 1.6f * density,
+    )
+    drawCircle(Color.White.copy(alpha = a), 1.4f * density, head)
 }
