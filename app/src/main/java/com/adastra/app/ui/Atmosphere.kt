@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import java.time.ZonedDateTime
 import kotlin.math.PI
@@ -32,18 +33,10 @@ private const val TAU = (2 * PI).toFloat()
 /** Where the sun is right now: [elevation] in degrees above the horizon, [hourAngle] 0 at solar noon. */
 class Sun(val elevation: Float, val hourAngle: Float)
 
-// Set for Ireland. Solar noon there is about 12:25 in winter (GMT), 13:25 in summer (IST).
-private const val LATITUDE = 53.3
-private const val NOON_OFFSET_H = 25.0 / 60
 
 fun sunNow(now: ZonedDateTime = ZonedDateTime.now()): Sun {
-    val lat = Math.toRadians(LATITUDE)
-    val decl = Math.toRadians(-23.44 * cos(2 * PI / 365 * (now.dayOfYear + 10)))
-    val dst = if (now.zone.rules.isDaylightSavings(now.toInstant())) 1.0 else 0.0
-    val hours = now.hour + now.minute / 60.0 + now.second / 3600.0
-    val h = Math.toRadians((hours - 12.0 - NOON_OFFSET_H - dst) * 15)
-    val e = asin(sin(lat) * sin(decl) + cos(lat) * cos(decl) * cos(h))
-    return Sun(Math.toDegrees(e).toFloat(), h.toFloat())
+    val b = Sky.sun(now.toInstant())
+    return Sun(b.alt.toFloat(), b.hourAngle.toFloat())
 }
 
 private fun smooth(a: Float, b: Float, x: Float): Float {
@@ -86,14 +79,20 @@ fun AtmosphereBackground(modifier: Modifier = Modifier, still: Boolean = false) 
     if (still) {
         // Drawn once: for frosted backdrops, where motion would cost frames and not show.
         val sun = androidx.compose.runtime.remember { sunNow() }
-        Canvas(modifier.fillMaxSize()) { drawOrbit(Astra.theme, 0f, sun) }
+        val moon = androidx.compose.runtime.remember { Sky.moon() }
+        Canvas(modifier.fillMaxSize()) { drawOrbit(Astra.theme, 0f, sun, moon) }
         return
     }
     val time = clock()
-    Canvas(modifier.fillMaxSize()) { drawOrbit(Astra.theme, time.value, sunNow()) }
+    // The sky moves slowly: work it out about once a minute, not every frame.
+    val minute = androidx.compose.runtime.produceState(System.currentTimeMillis() / 60_000) {
+        while (true) { kotlinx.coroutines.delay(15_000); value = System.currentTimeMillis() / 60_000 }
+    }
+    val sky = androidx.compose.runtime.remember(minute.value) { sunNow() to Sky.moon() }
+    Canvas(modifier.fillMaxSize()) { drawOrbit(Astra.theme, time.value, sky.first, sky.second) }
 }
 
-private fun DrawScope.drawOrbit(th: AppTheme, sec: Float, sun: Sun) {
+private fun DrawScope.drawOrbit(th: AppTheme, sec: Float, sun: Sun, moon: Sky.Moon) {
     val w = size.width
     val h = size.height
     val d = density
@@ -119,7 +118,7 @@ private fun DrawScope.drawOrbit(th: AppTheme, sec: Float, sun: Sun) {
 
     // The sun moves left to right with the hour and rises above the horizon by its height.
     val sx = w * (0.5f + (sun.hourAngle / (PI.toFloat() / 2)).coerceIn(-1.3f, 1.3f) * 0.42f)
-    val sy = hz - e.coerceIn(-8f, 40f) / 40f * h * 0.34f
+    val sy = hz - skyHeight(e) * h * 0.34f
 
     // Blue rim of air along the limb.
     drawRect(
@@ -156,7 +155,9 @@ private fun DrawScope.drawOrbit(th: AppTheme, sec: Float, sun: Sun) {
         )
     }
 
-    // The planet, over the sun so it can set behind it.
+    drawMoon(moon, hz, day)
+
+    // The planet, over the sun and moon so they can set behind it.
     val disc = Path().apply { addOval(Rect(Offset(cx, cy), r)) }
     clipPath(disc) {
         val land = lerp(Color(0xFF060816), Color(0xFF10204A), day * 0.7f)
@@ -192,4 +193,71 @@ private fun DrawScope.drawOrbit(th: AppTheme, sec: Float, sun: Sun) {
         startAngle = 240f, sweepAngle = 60f, useCenter = false,
         topLeft = Offset(cx - r, cy - r), size = androidx.compose.ui.geometry.Size(r * 2, r * 2), style = Stroke(1.2f * d),
     )
+}
+
+/**
+ * The moon where it really is over Ireland, placed like the sun (left to right by the hour, up by its
+ * height), showing its real phase with the lit side turned towards the sun, and a faint earthshine.
+ */
+private fun DrawScope.drawMoon(m: Sky.Moon, hz: Float, day: Float) {
+    val alt = m.pos.alt.toFloat()
+    if (alt < -3f) return
+    val w = size.width
+    val h = size.height
+    val x = w * (0.5f + (m.pos.hourAngle.toFloat() / (PI.toFloat() / 2)).coerceIn(-1.3f, 1.3f) * 0.42f)
+    val y = hz - skyHeight(alt) * h * 0.34f
+    val c = Offset(x, y)
+    val r = 13f * density
+    val k = m.lit.toFloat()
+    // Paler by day, as the real moon is against a blue sky.
+    val a = (1f - day * 0.45f)
+
+    // Moonlight on the sky around it, stronger near full.
+    drawCircle(
+        Brush.radialGradient(
+            0f to Color(0xFFDDE4FF).copy(alpha = 0.22f * k * a * (1 - day * 0.6f)), 1f to Color.Transparent,
+            center = c, radius = r * 9,
+        ),
+        r * 9, c, blendMode = BlendMode.Screen,
+    )
+    // The dark part, just visible.
+    drawCircle(Color(0xFF9AA3C8).copy(alpha = 0.16f * a * (1 - day)), r, c)
+
+    // Lit part, drawn with the lit side along +x, then turned to face the sun.
+    val lit = Path().apply {
+        moveTo(0f, -r)
+        arcTo(Rect(Offset.Zero, r), -90f, 180f, false)
+        val tx = (1f - 2f * k) * r
+        val steps = 28
+        for (i in 0..steps) {
+            val u = PI.toFloat() * i / steps
+            lineTo(tx * sin(u), r * cos(u))
+        }
+        close()
+    }
+    // m.limb: 0 is up, growing to the right. On screen, angle 0 is +x and grows clockwise (y down).
+    val turn = Math.toDegrees(m.limb).toFloat() - 90f
+    withTransform({ translate(x, y); rotate(turn, Offset.Zero) }) {
+        drawPath(lit, Brush.radialGradient(
+            0f to Color(0xFFFFFCF2), 1f to Color(0xFFE6E2D2), center = Offset(r * 0.3f, -r * 0.2f), radius = r * 1.4f,
+        ), alpha = a)
+        // A few soft seas, so it reads as the moon and not a dot.
+        clipPath(lit) {
+            for ((sx, sy, sr) in maria) drawCircle(Color(0xFF8C8A80).copy(alpha = 0.22f * a), sr * r, Offset(sx * r, sy * r))
+        }
+    }
+}
+
+private val maria = listOf(
+    Triple(-0.25f, -0.35f, 0.30f), Triple(0.15f, -0.30f, 0.22f), Triple(0.30f, 0.10f, 0.26f),
+    Triple(-0.35f, 0.15f, 0.20f), Triple(-0.05f, 0.45f, 0.14f),
+)
+
+/**
+ * Height on screen for an altitude in degrees: true to scale low down, where rising and setting
+ * happen, and eased off higher up so the sun or moon never climbs behind the top bar.
+ */
+private fun skyHeight(alt: Float): Float {
+    val a = alt.coerceAtLeast(-8f)
+    return if (a <= 0f) a / 40f else (44f * kotlin.math.tanh(a / 44f)) / 40f
 }
