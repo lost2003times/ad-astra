@@ -171,7 +171,7 @@ fun WeekScreen(repo: Repository) {
                     onValueChange = { text = it; repo.setFocus(nextKey, it) },
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text("Gym 4 days, 30 minutes minimum", color = Astra.Muted) },
-                    colors = fieldColors(),
+                    colors = fieldColors(), shape = FieldShape,
                 )
             }
         }

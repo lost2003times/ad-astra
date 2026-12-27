@@ -66,8 +66,10 @@ fun HabitHistory(repo: Repository, habit: Habit, onClose: () -> Unit) {
     LaunchedEffect(weeks) { scroll.scrollTo(scroll.maxValue) }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        BlurBehind()
+        Box(Modifier.fillMaxSize()) { FrostedBackdrop() }
         Column(
-            Modifier.fillMaxSize().background(Astra.Bg).statusBarsPadding()
+            Modifier.fillMaxSize().statusBarsPadding()
                 .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
         ) {
             ScreenTitle(habit.name, if (habit.archived) "Hidden habit" else "Every day you ticked it") {

@@ -1,5 +1,8 @@
 package com.adastra.app.ui
 
+import androidx.compose.ui.draw.blur
+import androidx.compose.foundation.layout.fillMaxSize
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -55,6 +58,8 @@ object Astra {
     val Surface get() = theme.surface
     /** See-through dark glass fill for cards over the atmosphere. */
     val Glass get() = theme.glass
+    /** Dialogs and sheets: deep and translucent, frosted by the blur behind them. */
+    val Sheet get() = theme.bg0.copy(alpha = 0.92f)
     val Line get() = theme.line
     val Empty = Color(0x1AE2E8F0)
     val Text = Color(0xFFEEF0F8)
@@ -185,7 +190,7 @@ private fun scheme() = darkColorScheme(
     background = Astra.Bg, onBackground = Astra.Text,
     surface = Astra.Surface, onSurface = Astra.Text,
     surfaceVariant = Astra.Surface, onSurfaceVariant = Astra.Muted,
-    surfaceContainer = Astra.Surface, surfaceContainerHigh = Astra.Surface,
+    surfaceContainer = Astra.Sheet, surfaceContainerHigh = Astra.Sheet, surfaceContainerLow = Astra.Sheet,
     outline = Astra.Line,
 )
 
@@ -195,8 +200,84 @@ fun AstraTheme(content: @Composable () -> Unit) =
 
 @Composable
 fun fieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = Astra.Accent, unfocusedBorderColor = Astra.Line, cursorColor = Astra.Ink,
+    focusedBorderColor = Astra.Ink.copy(alpha = 0.7f), unfocusedBorderColor = Astra.Line, cursorColor = Astra.Signal,
+    focusedContainerColor = Color.White.copy(alpha = 0.07f), unfocusedContainerColor = Color.White.copy(alpha = 0.04f),
+    focusedLabelColor = Astra.Ink, unfocusedLabelColor = Astra.Muted,
 )
+
+val FieldShape = RoundedCornerShape(18.dp)
+
+/**
+ * Frosts whatever is behind the dialog or sheet this is called from (Android 12+, where the phone
+ * allows window blur). Elsewhere it does nothing and the translucent sheet colour carries the look.
+ */
+@Composable
+fun BlurBehind(radius: Int = 70) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.SideEffect {
+        if (android.os.Build.VERSION.SDK_INT < 31) return@SideEffect
+        var v: android.view.ViewParent? = view.parent
+        while (v != null && v !is androidx.compose.ui.window.DialogWindowProvider) v = v.parent
+        val w = (v as? androidx.compose.ui.window.DialogWindowProvider)?.window ?: return@SideEffect
+        w.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+        w.attributes = w.attributes.apply { blurBehindRadius = radius }
+        w.setDimAmount(0.35f)
+    }
+}
+
+/**
+ * Behind a full-screen overlay: the orbit, softly blurred and dimmed, so the page reads as frosted
+ * glass. Drawn by the app itself because many phones (Samsung among them) switch window blur off.
+ */
+@Composable
+fun FrostedBackdrop() {
+    AtmosphereBackground(if (android.os.Build.VERSION.SDK_INT >= 31) Modifier.blur(28.dp) else Modifier, still = true)
+    Box(Modifier.fillMaxSize().background(Astra.Bg.copy(alpha = 0.50f)).background(GlassSheen))
+}
+
+/** Every dialog in the app: a frosted glass card with the gradient edge. */
+@Composable
+fun AlertDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissButton: (@Composable () -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+    @Suppress("UNUSED_PARAMETER") containerColor: Color = Astra.Sheet,
+) {
+    val shape = RoundedCornerShape(28.dp)
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = { BlurBehind(); confirmButton() },
+        modifier = modifier.clip(shape).background(GlassSheen).border(1.dp, GlassEdge, shape),
+        dismissButton = dismissButton,
+        title = title,
+        text = text,
+        shape = shape,
+        containerColor = Astra.Sheet,
+        titleContentColor = Astra.Text,
+        textContentColor = Astra.Muted,
+        tonalElevation = 0.dp,
+    )
+}
+
+/** A full-width glass button. [primary] tints it with the signal colour. */
+@Composable
+fun GlassButton(text: String, modifier: Modifier = Modifier, primary: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(26.dp)
+    Box(
+        modifier.height(52.dp).glass(shape)
+            .then(if (primary) Modifier.background(Astra.Signal.copy(alpha = if (enabled) 0.30f else 0.10f)) else Modifier)
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 20.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text, fontSize = 16.sp, fontWeight = FontWeight.Medium,
+            color = when { !enabled -> Astra.Muted; primary -> Color(0xFFFFE2C2); else -> Astra.Text },
+        )
+    }
+}
 
 @Composable
 fun ScreenTitle(title: String, subtitle: String?, actions: @Composable RowScope.() -> Unit = {}) {

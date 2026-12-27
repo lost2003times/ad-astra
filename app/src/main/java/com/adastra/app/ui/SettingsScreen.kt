@@ -26,7 +26,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -86,7 +85,7 @@ fun SettingsScreen(repo: Repository) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { v -> name = v; repo.updateSettings { it.copy(name = v.trim()) } },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(),
+                    modifier = Modifier.fillMaxWidth(), singleLine = true,
                 )
             }
         }
@@ -227,7 +226,7 @@ fun SettingsScreen(repo: Repository) {
             onDismissRequest = { adding = false; editing = null },
             title = { Text(if (h == null) "Add a habit" else "Rename habit") },
             text = {
-                OutlinedTextField(habitName, { habitName = it }, label = { Text("Name") }, singleLine = true, colors = fieldColors())
+                OutlinedTextField(habitName, { habitName = it }, label = { Text("Name") }, colors = fieldColors(), shape = FieldShape, singleLine = true)
             },
             confirmButton = {
                 TextButton(enabled = habitName.isNotBlank(), onClick = {

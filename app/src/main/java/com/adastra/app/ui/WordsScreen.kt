@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -50,17 +49,12 @@ fun WordsScreen(repo: Repository) {
             Row(Modifier.padding(top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = newText, onValueChange = { newText = it },
-                    modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.weight(1f),
                     placeholder = { Text("Add a line", color = Astra.Muted) },
-                    colors = fieldColors(),
+                    colors = fieldColors(), shape = FieldShape,
                 )
                 Spacer(Modifier.padding(start = 10.dp))
-                Button(
-                    onClick = { repo.addWord(newText.trim(), null); newText = "" },
-                    enabled = newText.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Astra.Signal, contentColor = onFill(Astra.Signal)),
-                    shape = RoundedCornerShape(50),
-                ) { Text("Add") }
+                GlassButton("Add", primary = true, enabled = newText.isNotBlank()) { repo.addWord(newText.trim(), null); newText = "" }
             }
         }
         items(data.words.reversed(), key = { it.id }) { w ->

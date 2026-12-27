@@ -23,7 +23,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -438,9 +437,9 @@ private fun GoalsDialog(d: AppData, onDismiss: () -> Unit, onSave: (Int, Int, In
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val num = KeyboardOptions(keyboardType = KeyboardType.Number)
-                OutlinedTextField(year, { year = it }, label = { Text("Study hours in the year") }, singleLine = true, colors = fieldColors(), keyboardOptions = num)
-                OutlinedTextField(study, { study = it }, label = { Text("Study hours a week") }, singleLine = true, colors = fieldColors(), keyboardOptions = num)
-                OutlinedTextField(shift, { shift = it }, label = { Text("Shift hours a week") }, singleLine = true, colors = fieldColors(), keyboardOptions = num)
+                OutlinedTextField(year, { year = it }, label = { Text("Study hours in the year") }, colors = fieldColors(), shape = FieldShape, singleLine = true, keyboardOptions = num)
+                OutlinedTextField(study, { study = it }, label = { Text("Study hours a week") }, colors = fieldColors(), shape = FieldShape, singleLine = true, keyboardOptions = num)
+                OutlinedTextField(shift, { shift = it }, label = { Text("Shift hours a week") }, colors = fieldColors(), shape = FieldShape, singleLine = true, keyboardOptions = num)
                 Label("The year starts", Modifier.padding(top = 6.dp))
                 TextButton(onClick = {
                     android.app.DatePickerDialog(ctx, { _, y, m, day -> start = LocalDate.of(y, m + 1, day) },

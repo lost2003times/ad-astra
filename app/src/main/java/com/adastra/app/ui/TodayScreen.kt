@@ -1,5 +1,8 @@
 package com.adastra.app.ui
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.focus.onFocusEvent
+
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Star
@@ -142,9 +145,9 @@ fun TodayScreen(repo: Repository) {
         item { Spacer(Modifier.height(16.dp)) }
     }
     if (levelOpen) StatusDialog(level) { levelOpen = false }
-    if (choosing) androidx.compose.material3.AlertDialog(
+    if (choosing) AlertDialog(
         onDismissRequest = { choosing = false },
-        containerColor = Astra.Surface,
+        containerColor = Astra.Sheet,
         title = { Text("Log hours", color = Astra.Text) },
         text = { Text("Added to today.", color = Astra.Muted) },
         confirmButton = {
@@ -418,8 +421,9 @@ private fun HoursSheet(name: String, shift: Boolean, date: LocalDate, current: I
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Astra.Surface,
+        containerColor = Astra.Sheet,
     ) {
+        BlurBehind()
         Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(bottom = 28.dp)) {
             Label("$name · " + if (date == appToday()) "today" else date.format(DateTimeFormatter.ofPattern("EEE d MMM")))
             Text(if (adding) "How many hours to add?" else "How many hours?", color = Astra.Text, fontSize = 22.sp, modifier = Modifier.padding(top = 4.dp))
@@ -428,16 +432,8 @@ private fun HoursSheet(name: String, shift: Boolean, date: LocalDate, current: I
                 TimeDial(minutes, { minutes = it }, if (shift) Astra.Signal else Astra.Ink, size = 280.dp, caption = "1 turn = 1 hour")
             }
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(
-                    Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(12.dp)).background(Astra.Empty)
-                        .clickable { if (current > 0) onSave(0) else onDismiss() },
-                    contentAlignment = Alignment.Center,
-                ) { Text(if (current > 0) "Clear" else "Cancel", color = Astra.Muted, fontSize = 16.sp) }
-                Box(
-                    Modifier.weight(2f).height(52.dp).clip(RoundedCornerShape(12.dp)).background(Astra.Text)
-                        .clickable(enabled = minutes > 0) { onSave(minutes) },
-                    contentAlignment = Alignment.Center,
-                ) { Text("Log ${fmtLength(minutes)}", color = Astra.Bg, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+                GlassButton(if (current > 0) "Clear" else "Cancel", Modifier.weight(1f)) { if (current > 0) onSave(0) else onDismiss() }
+                GlassButton("Log ${fmtLength(minutes)}", Modifier.weight(2f), primary = true, enabled = minutes > 0) { onSave(minutes) }
             }
         }
     }
@@ -479,19 +475,25 @@ fun Quote(words: List<Word>, date: LocalDate) {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun NoteSection(repo: Repository, date: LocalDate, note: String) {
     var text by remember(date) { mutableStateOf(note) }
     var saved by remember(date) { mutableStateOf(false) }
-    Column(Modifier.padding(top = 16.dp)) {
+    val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp).glass().padding(16.dp).bringIntoViewRequester(bring)) {
         Label("Memorable today")
         OutlinedTextField(
             value = text,
             onValueChange = { text = it; saved = false; repo.setNote(date, it) },
-            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp).onFocusEvent { f ->
+                // The keyboard takes a moment to slide up; scroll once it has.
+                if (f.isFocused) scope.launch { kotlinx.coroutines.delay(350); bring.bringIntoView() }
+            },
             placeholder = { Text("What from today is worth remembering?", color = Astra.Muted, fontStyle = FontStyle.Italic) },
             maxLines = 8,
-            colors = fieldColors(),
+            colors = fieldColors(), shape = FieldShape,
         )
         Row {
             Spacer(Modifier.weight(1f))

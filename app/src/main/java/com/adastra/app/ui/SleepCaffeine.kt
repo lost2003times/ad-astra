@@ -20,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -121,10 +120,8 @@ fun SleepCard(repo: Repository, data: AppData, date: LocalDate, entry: DayEntry)
 
 @Composable
 private fun BigButton(text: String, bg: Color, fg: Color, onClick: () -> Unit) {
-    Box(
-        Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp)).background(bg).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Text(text, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+    // Light buttons were the main action; they become the amber-tinted glass one.
+    GlassButton(text, Modifier.fillMaxWidth(), primary = bg == Astra.Text, onClick = onClick)
 }
 
 /** Bed and wake times for a night that ended on [date]. A bedtime after noon is the evening before. */
@@ -145,7 +142,7 @@ private fun NightDialog(date: LocalDate, entry: DayEntry, onDismiss: () -> Unit,
         val st = rememberTimePickerState((if (picking == 1) bed else wake).hour, (if (picking == 1) bed else wake).minute, false)
         AlertDialog(
             onDismissRequest = { picking = 0 },
-            containerColor = Astra.Surface,
+            containerColor = Astra.Sheet,
             title = { Text(if (picking == 1) "Went to bed" else "Woke up", color = Astra.Text) },
             text = {
                 TimePicker(
@@ -173,7 +170,7 @@ private fun NightDialog(date: LocalDate, entry: DayEntry, onDismiss: () -> Unit,
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Astra.Surface,
+        containerColor = Astra.Sheet,
         title = { Text("The night before ${date.format(DateTimeFormatter.ofPattern("EEE d MMM"))}", color = Astra.Text) },
         text = {
             Column {
@@ -269,8 +266,9 @@ private fun DrinkSheet(date: LocalDate, onDismiss: () -> Unit, onAdd: (String, S
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Astra.Surface,
+        containerColor = Astra.Sheet,
     ) {
+        BlurBehind()
         Column(Modifier.padding(horizontal = 20.dp).navigationBarsPadding().verticalScroll(rememberScrollState())) {
             Label("What did you drink?")
             FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -82,7 +82,13 @@ private val cities: List<FloatArray> = buildList {
  * evening, and at night stars above and city lights turning slowly on the dark side below.
  */
 @Composable
-fun AtmosphereBackground(modifier: Modifier = Modifier) {
+fun AtmosphereBackground(modifier: Modifier = Modifier, still: Boolean = false) {
+    if (still) {
+        // Drawn once: for frosted backdrops, where motion would cost frames and not show.
+        val sun = androidx.compose.runtime.remember { sunNow() }
+        Canvas(modifier.fillMaxSize()) { drawOrbit(Astra.theme, 0f, sun) }
+        return
+    }
     val time = clock()
     Canvas(modifier.fillMaxSize()) { drawOrbit(Astra.theme, time.value, sunNow()) }
 }

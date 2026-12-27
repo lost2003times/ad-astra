@@ -108,8 +108,10 @@ fun LevelBar(data: AppData) {
 @Composable
 fun StatusDialog(s: LevelState, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        BlurBehind()
+        Box(Modifier.fillMaxSize()) { FrostedBackdrop() }
         Column(
-            Modifier.fillMaxSize().background(Astra.Bg).statusBarsPadding().verticalScroll(rememberScrollState())
+            Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -222,7 +224,9 @@ private fun LevelUpScreen(from: Int, s: LevelState, onDone: () -> Unit) {
     val glow by inf.animateFloat(0.4f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "glow")
 
     Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false)) {
-        Box(Modifier.fillMaxSize().background(Astra.Bg), contentAlignment = Alignment.Center) {
+        BlurBehind()
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            FrostedBackdrop()
             Canvas(Modifier.fillMaxSize()) {
                 val c = Offset(size.width / 2, size.height * 0.42f)
                 val b = burst.value

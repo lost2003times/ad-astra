@@ -9,6 +9,8 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -143,7 +145,7 @@ fun AppRoot(repo: Repository, news: NewsRepository, requestedTab: String?, onTab
                 }
             },
         ) { pad ->
-            Box(Modifier.padding(pad)) {
+            Box(Modifier.padding(pad).consumeWindowInsets(pad).imePadding()) {
                 val day = openDay
                 if (day != null) {
                     DayPagesScreen(repo, LocalDate.parse(day)) { openDay = null }
