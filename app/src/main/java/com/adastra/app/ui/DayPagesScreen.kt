@@ -185,7 +185,7 @@ private fun DayPage(repo: Repository, data: AppData, date: LocalDate, editing: B
             .padding(horizontal = 20.dp, vertical = 4.dp)
     ) {
         Label(date.format(DateTimeFormatter.ofPattern("EEEE")))
-        Text(date.format(DateTimeFormatter.ofPattern("d MMMM yyyy")), color = Astra.Text, fontSize = 34.sp, lineHeight = 38.sp, style = Score)
+        Text(date.format(DateTimeFormatter.ofPattern("d MMMM yyyy")), color = Astra.Text, fontSize = 34.sp, lineHeight = 38.sp, style = Big)
         Spacer(Modifier.height(10.dp))
 
         if (editing) {

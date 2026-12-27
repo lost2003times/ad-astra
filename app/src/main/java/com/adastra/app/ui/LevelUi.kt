@@ -82,7 +82,7 @@ fun LevelBar(data: AppData) {
     val s = remember(data) { Level.state(data) }
     var open by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(12.dp)).background(Astra.Surface)
+        Modifier.fillMaxWidth().padding(top = 14.dp).glass()
             .clickable { open = true }.padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -119,7 +119,7 @@ fun StatusDialog(s: LevelState, onClose: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
                 Column(Modifier.weight(1f)) {
                     Label("Level")
-                    Text("${s.level}", color = Astra.Text, fontSize = 88.sp, lineHeight = 88.sp, style = Score)
+                    Text("${s.level}", color = Astra.Text, fontSize = 88.sp, lineHeight = 88.sp, style = Big)
                     Text("Rank ${s.rank.letter} · ${s.rank.title}", color = Astra.Text, fontSize = 16.sp, fontFamily = Serif)
                 }
                 RankSeal(s.rank, 104.dp)
@@ -247,7 +247,7 @@ private fun LevelUpScreen(from: Int, s: LevelState, onDone: () -> Unit) {
                     modifier = Modifier.alpha(title.value),
                 )
                 Text(
-                    "${count.value.roundToInt()}", color = Astra.Text, fontSize = 120.sp, lineHeight = 124.sp, style = Score,
+                    "${count.value.roundToInt()}", color = Astra.Text, fontSize = 120.sp, lineHeight = 124.sp, style = Big,
                     modifier = Modifier.alpha(title.value).scale(0.8f + 0.2f * title.value),
                 )
                 Box(Modifier.scale(1.8f - 0.8f * seal.value).alpha(seal.value.coerceIn(0f, 1f))) { RankSeal(s.rank, 72.dp, tilt = -10f + 4f * seal.value) }

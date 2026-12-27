@@ -153,7 +153,7 @@ fun TimeDial(
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(fmtLength(shown.roundToInt()), color = Astra.Text, fontSize = 44.sp, lineHeight = 48.sp, style = Score.copy(shadow = androidx.compose.ui.graphics.Shadow(Astra.Bg, Offset(0f, 2f), 10f)))
+            Text(fmtLength(shown.roundToInt()), color = Astra.Text, fontSize = 44.sp, lineHeight = 48.sp, style = Big.copy(shadow = androidx.compose.ui.graphics.Shadow(Astra.Bg, Offset(0f, 2f), 10f)))
             Text(caption, color = Astra.Text.copy(alpha = 0.7f), fontSize = 12.sp, style = Score.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, shadow = androidx.compose.ui.graphics.Shadow(Astra.Bg, Offset(0f, 1f), 6f)))
         }
     }

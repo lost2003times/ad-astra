@@ -91,11 +91,6 @@ fun SettingsScreen(repo: Repository) {
             }
         }
         item {
-            Section("Theme", trailing = Astra.theme.name) {
-                ThemePicker(Astra.theme.id) { id -> repo.updateSettings { it.copy(theme = id) } }
-            }
-        }
-        item {
             Section("Evening reminder") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Hint("If nothing is logged by this time, you get one of your own lines as a reminder.", Modifier.weight(1f))
@@ -149,9 +144,7 @@ fun SettingsScreen(repo: Repository) {
             Section("Habits", trailing = "${active.size}") {
                 Hint("Tap a habit to see every day you ticked it. Hide keeps its history; delete removes it for good.")
                 TextButton(onClick = { adding = true }) { Text("Add a habit", color = Astra.Ink, fontSize = 15.sp) }
-            }
-        }
-        itemsIndexed(active, key = { _, h -> h.id }) { i, h ->
+                active.forEachIndexed { i, h ->
             HorizontalDivider(color = Astra.Line.copy(alpha = 0.6f))
             Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(h.name, color = Astra.Text, fontSize = 16.sp, modifier = Modifier.weight(1f).clickable { history = h })
@@ -165,15 +158,18 @@ fun SettingsScreen(repo: Repository) {
                 IconButton(onClick = { hiding = h }) { Icon(Icons.Filled.Close, "Hide", tint = Astra.Muted) }
                 IconButton(onClick = { deleting = h }) { Icon(Icons.Filled.Delete, "Delete", tint = Astra.Muted) }
             }
+                }
+            }
         }
-        if (archived.isNotEmpty()) {
-            item { Section("Hidden habits") {} }
-            itemsIndexed(archived, key = { _, h -> "a" + h.id }) { _, h ->
+        if (archived.isNotEmpty()) item {
+            Section("Hidden habits") {
+            archived.forEach { h ->
                 Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(h.name, color = Astra.Muted, fontSize = 15.sp, modifier = Modifier.weight(1f).clickable { history = h })
                     TextButton(onClick = { repo.setArchived(h.id, false) }) { Text("Restore", color = Astra.Ink) }
                     IconButton(onClick = { deleting = h }) { Icon(Icons.Filled.Delete, "Delete", tint = Astra.Muted) }
                 }
+            }
             }
         }
         item {
@@ -267,49 +263,3 @@ fun SettingsScreen(repo: Repository) {
     }
 }
 
-/** Two columns of theme tiles; each shows its night, its light and its ink. */
-@Composable
-private fun ThemePicker(selected: String, onPick: (String) -> Unit) {
-    androidx.compose.foundation.layout.Column {
-        Themes.all.chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
-                pair.forEachIndexed { i, th ->
-                    if (i == 1) Spacer(Modifier.padding(start = 10.dp))
-                    ThemeTile(th, th.id == selected, Modifier.weight(1f)) { onPick(th.id) }
-                }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun ThemeTile(th: AppTheme, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
-    val glow = androidx.compose.ui.graphics.Brush.linearGradient(
-        0f to th.bg0, 0.45f to th.bg0, 0.7f to th.light[0].copy(alpha = 0.85f), 0.85f to th.light[1].copy(alpha = 0.8f), 1f to th.light[2].copy(alpha = 0.7f),
-    )
-    androidx.compose.foundation.layout.Box(
-        modifier
-            .height(92.dp)
-            .clip(shape)
-            .background(glow)
-            .border(if (on) 2.dp else 1.dp, if (on) th.ink else th.ink.copy(alpha = 0.25f), shape)
-            .clickable(onClick = onClick)
-            .padding(12.dp),
-    ) {
-        androidx.compose.foundation.layout.Column {
-            Text(th.name, color = Astra.Text, fontSize = 14.sp, maxLines = 2, lineHeight = 17.sp)
-            Spacer(Modifier.weight(1f))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                listOf(th.ink, th.signal).forEach { c ->
-                    androidx.compose.foundation.layout.Box(
-                        Modifier.padding(end = 6.dp).size(14.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c),
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                if (on) Icon(Icons.Filled.Check, "Chosen", tint = th.ink, modifier = Modifier.size(18.dp))
-            }
-        }
-    }
-}

@@ -83,12 +83,9 @@ fun WeekScreen(repo: Repository) {
                 title = if (isCurrent) "This week" else "Week of ${start.format(fmt)}",
                 subtitle = "${start.format(fmt)} to ${start.plusDays(6).format(fmt)}",
             ) {
-                IconButton(onClick = { start = start.minusWeeks(1) }) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous week", tint = Astra.Text)
-                }
-                IconButton(onClick = { start = start.plusWeeks(1) }, enabled = !isCurrent) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next week", tint = if (!isCurrent) Astra.Text else Astra.Line)
-                }
+                GlassCircle(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous week") { start = start.minusWeeks(1) }
+                Spacer(Modifier.width(8.dp))
+                GlassCircle(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next week") { if (!isCurrent) start = start.plusWeeks(1) }
             }
         }
         lastReport?.takeIf { it.study + it.shift > 0f }?.let { r ->

@@ -96,7 +96,8 @@ app/src/main/java/com/adastra/app/
   notify/WorkWatch.kt    The service that pauses work while Instagram is on screen
   notify/ProgressExport.kt  The progress file written to Google Drive
   notify/Reminder.kt     Evening reminder scheduling, alarm and boot receivers
-  ui/Theme.kt            Colors, type and shared pieces (Section, CheckSquare, sideways text)
+  ui/Theme.kt            Colors, type and shared pieces (glass Section, BigNumber, GlassCircle, StatusPill)
+  ui/Atmosphere.kt       The Low orbit background: Earth from orbit, sun moving with the time of day
   ui/PageTurn.kt         The page-turn animation
   ui/DayPagesScreen.kt   Read-only pages for past days
   news/News.kt           Feed reader, story ranking and the saved briefing

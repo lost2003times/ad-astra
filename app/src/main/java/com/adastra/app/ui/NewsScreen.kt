@@ -69,9 +69,7 @@ fun NewsScreen(news: NewsRepository) {
                         .format(DateTimeFormatter.ofPattern("EEE d MMM, h:mm a"))
                 },
             ) {
-                IconButton(onClick = { scope.launch { failed = !news.refresh() } }, enabled = !loading) {
-                    Icon(Icons.Filled.Refresh, "Refresh", tint = if (loading) Astra.Line else Astra.Text)
-                }
+                GlassCircle(Icons.Filled.Refresh, "Refresh") { if (!loading) scope.launch { failed = !news.refresh() } }
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp), color = Astra.Ink, trackColor = Astra.Line)
             if (failed && !loading) Hint("Couldn't reach the news sites. Check your connection and tap refresh.", Modifier.padding(vertical = 8.dp))
@@ -96,12 +94,11 @@ fun NewsScreen(news: NewsRepository) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StoryRow(n: Int, s: Story, onOpen: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
-        HorizontalDivider(color = Astra.Line)
-        Row(Modifier.padding(vertical = 14.dp)) {
-            Text("$n", color = Astra.Signal, fontSize = 28.sp, fontWeight = FontWeight.Bold, style = Numbers, modifier = Modifier.width(34.dp))
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp).glass().clickable(onClick = onOpen)) {
+        Row(Modifier.padding(16.dp)) {
+            Text("$n", color = Astra.Signal, fontSize = 32.sp, style = Big, modifier = Modifier.width(36.dp))
             Column(Modifier.weight(1f)) {
-                Text(s.title, color = Astra.Text, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
+                Text(s.title, color = Astra.Text, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium)
                 if (s.tags.isNotEmpty()) {
                     FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         s.tags.forEach { Text(it, color = Astra.Signal, fontSize = 13.sp) }

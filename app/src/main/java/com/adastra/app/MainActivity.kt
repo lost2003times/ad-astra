@@ -93,10 +93,6 @@ class MainActivity : ComponentActivity() {
         NewsAlarm.schedule(this, repo.data.value.settings)
         com.adastra.app.notify.WeeklyReport.schedule(this)
         openTab.value = intent?.getStringExtra(NewsAlarm.EXTRA_OPEN_TAB)
-        com.adastra.app.ui.Astra.theme = com.adastra.app.ui.Themes.byId(repo.data.value.settings.theme)
-        lifecycleScope.launch {
-            repo.data.collect { com.adastra.app.ui.Astra.theme = com.adastra.app.ui.Themes.byId(it.settings.theme) }
-        }
         setContent { AstraTheme { AppRoot(repo, app.news, openTab.value) { openTab.value = null } } }
     }
 }

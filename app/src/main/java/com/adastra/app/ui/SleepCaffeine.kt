@@ -293,7 +293,7 @@ private fun DrinkSheet(date: LocalDate, onDismiss: () -> Unit, onAdd: (String, S
                 Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Round("−") { adjust -= 10 }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("$mg mg", color = Astra.Text, fontSize = 40.sp, style = Score)
+                        Text("$mg mg", color = Astra.Text, fontSize = 40.sp, style = Big)
                         Text(
                             if (adjust != 0) "adjusted" else if (t.key == "milk_coffee") "a normal cup of milk coffee" else "typical for this size",
                             color = Astra.Muted, fontSize = 12.sp,

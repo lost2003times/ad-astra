@@ -1,5 +1,14 @@
 package com.adastra.app.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import com.adastra.app.data.Level
+import com.adastra.app.Tab
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -83,85 +92,154 @@ fun TodayScreen(repo: Repository) {
     val focus = data.focus[Stats.weekStart(today).toString()]
     val h = remember(data) { Hours.summary(data) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
+    val level = remember(data) { Level.state(data) }
+    val streak = Stats.currentStreak(data, today)
+    var levelOpen by remember { mutableStateOf(false) }
+    var logKind by remember { mutableStateOf<String?>(null) }
+    var choosing by remember { mutableStateOf(false) }
+    // Leaves room so the cards start just under the horizon of the background.
+    val gap = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.47f - 262f).coerceAtLeast(24f).dp
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Label(today.format(DateTimeFormatter.ofPattern("EEEE · d MMM")))
-                    if (data.settings.name.isNotBlank()) Text(data.settings.name, color = Astra.Muted, fontSize = 14.sp, fontStyle = FontStyle.Italic)
+                GlassCircle(Icons.Filled.Star, "Level and XP") { levelOpen = true }
+                Spacer(Modifier.weight(1f))
+                val (pill, dot) = when {
+                    data.workBreak != null -> "On a break" to Astra.Signal
+                    data.workPausedAt != null -> "Work paused" to Astra.Signal
+                    data.workingSince != null -> "Working" to Astra.Signal
+                    entry.isStep -> "Streak alive" to Color(0xFF7CE38B)
+                    else -> "Log one square" to Astra.Signal
                 }
-                Image(painterResource(R.drawable.ic_launcher_fg), null, Modifier.size(48.dp))
+                StatusPill(pill, dot)
+                Spacer(Modifier.weight(1f))
+                GlassCircle(Icons.Filled.Add, "Log hours") { choosing = true }
             }
         }
         item {
-            Hero(
-                streak = Stats.currentStreak(data, today),
-                best = Stats.bestStreak(data),
-                message = stepMessage(entry, steps, ySteps, true),
-                warn = !entry.isStep,
-            )
-        }
-        item { LevelBar(data) }
-        item { WeekSeals(data, today) }
-        item { PlanGlance(data) }
-        item {
-            Card {
-                // Study hours stay hidden mid-week; the Plan tab unlocks them when the week closes.
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text("Study", color = Astra.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Text("hidden until Sunday night", color = Astra.Muted, fontSize = 14.sp)
-                }
-                Spacer(Modifier.height(12.dp))
-                ScoreLine("Shift", h.weekShift, h.weekShiftGoal, Astra.Signal)
+            Column(Modifier.padding(top = 24.dp)) {
+                val who = data.settings.name.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
+                Text(today.format(DateTimeFormatter.ofPattern("EEEE d MMM")) + who, color = Astra.Muted, fontSize = 14.sp)
+                BigNumber("$streak", if (streak == 1) "day" else "days")
+                Text(
+                    "Best ${Stats.bestStreak(data)} · " + stepMessage(entry, steps, Stats.steps(data, today.minusDays(1)), true),
+                    color = if (entry.isStep) Astra.Muted else Astra.Signal, fontSize = 14.sp, lineHeight = 19.sp,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
             }
         }
+        item { Spacer(Modifier.height(gap)) }
+        item { WeekCard(data, today, level, h) }
         if (!focus.isNullOrBlank()) item {
             Card {
                 Label("This week's focus")
                 Text(focus, color = Astra.Text, fontSize = 16.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 4.dp))
             }
         }
-        item { Spacer(Modifier.height(18.dp)); DayEditor(repo, today, entry, habits) }
-        item { Quote(data.words, today) }
+        item { DayEditor(repo, today, entry, habits) }
+        item { Card { Label("Words"); Quote(data.words, today) } }
         item { Spacer(Modifier.height(16.dp)) }
+    }
+    if (levelOpen) StatusDialog(level) { levelOpen = false }
+    if (choosing) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { choosing = false },
+        containerColor = Astra.Surface,
+        title = { Text("Log hours", color = Astra.Text) },
+        text = { Text("Added to today.", color = Astra.Muted) },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { choosing = false; logKind = KIND_SHIFT }) { Text("Shift", color = Astra.Signal) }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = { choosing = false; logKind = com.adastra.app.data.KIND_STUDY }) { Text("Study", color = Astra.Ink) }
+        },
+    )
+    logKind?.let { kind ->
+        val logged = dayMinutes(data, kind, today)
+        HoursSheet(if (kind == KIND_SHIFT) "Shift" else "Study", kind == KIND_SHIFT, today, 0, adding = true, onDismiss = { logKind = null }) { m ->
+            repo.setDayHours(kind, today, logged + m); logKind = null
+        }
     }
     LevelUpWatcher(repo, data)
 }
 
+/**
+ * This week as a journey, like a flight card: Monday to Sunday with the island rising along the
+ * line, then level, study and shift, then a stamp for every day that wasn't a zero. Tap for Plan.
+ */
 @Composable
-private fun Hero(streak: Int, best: Int, message: String, warn: Boolean) {
-    Column(Modifier.padding(top = 10.dp)) {
+private fun WeekCard(d: AppData, today: LocalDate, level: com.adastra.app.data.LevelState, h: com.adastra.app.data.HoursSummary) {
+    val current = com.adastra.app.data.Plan.weekOf(today)
+    val week = com.adastra.app.data.Plan.week(current)
+    val done = com.adastra.app.data.Plan.done(d, week)
+    val total = week.tasks.size
+    val frac = if (total == 0) 0f else done.toFloat() / total
+    val start = Stats.weekStart(today)
+    val pager = LocalTabPager.current
+    val scope = rememberCoroutineScope()
+    Card(Modifier.clickable(enabled = pager != null) { scope.launch { pager?.animateScrollToPage(Tab.Plan.ordinal) } }) {
         Row(verticalAlignment = Alignment.Bottom) {
-            Text("$streak", color = Astra.Signal, fontSize = 72.sp, lineHeight = 72.sp, style = Score)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.padding(bottom = 12.dp)) {
-                Text(if (streak == 1) "day" else "days", color = Astra.Text, fontSize = 17.sp)
-                Text("without a zero · best $best", color = Astra.Muted, fontSize = 13.sp)
+            Text("MON", color = Astra.Text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text("Island $current of ${com.adastra.app.data.Plan.WEEKS}", color = Astra.Muted, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f).padding(bottom = 6.dp))
+            Text("SUN", color = Astra.Text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        }
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 10.dp).height(18.dp), contentAlignment = Alignment.CenterStart) {
+            BrushBar(frac, Astra.Signal)
+            Text("✦", color = Astra.Signal, fontSize = 17.sp, modifier = Modifier.offset(x = (maxWidth * frac.coerceIn(0f, 1f)) - 7.dp))
+        }
+        Row {
+            Text("Started ${start.format(DateTimeFormatter.ofPattern("d MMM"))}", color = Astra.Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text(if (total > 0 && done == total) "Raised · $done of $total" else "$done of $total done", color = Astra.Muted, fontSize = 12.sp, style = Numbers)
+        }
+        androidx.compose.material3.HorizontalDivider(color = Astra.Line, modifier = Modifier.padding(vertical = 14.dp))
+        Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+            Stat("Level", Modifier.weight(1f)) {
+                Text("${level.level}", color = Astra.Text, fontSize = 20.sp, style = Numbers)
+                BrushBar(level.intoLevel / level.levelSize.toFloat(), Astra.Ink, Modifier.padding(top = 6.dp, end = 12.dp), height = 6.dp)
+            }
+            androidx.compose.material3.VerticalDivider(color = Astra.Line)
+            Stat("Study", Modifier.weight(1f).padding(start = 12.dp)) { Text("hidden", color = Astra.Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 3.dp)) }
+            androidx.compose.material3.VerticalDivider(color = Astra.Line)
+            Stat("Shift", Modifier.weight(1f).padding(start = 12.dp)) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(fmtDuration(h.weekShift), color = if (h.weekShift >= h.weekShiftGoal) Astra.Signal else Astra.Text, fontSize = 17.sp, style = Numbers)
+                }
+                Text("of ${h.weekShiftGoal} h", color = Astra.Muted, fontSize = 11.sp)
             }
         }
-        Text(message, color = if (warn) Astra.Signal else Astra.Muted, fontSize = 14.sp, lineHeight = 20.sp)
+        WeekSeals(d, today)
     }
 }
 
-/** This week as seals: a red stamp for every day that wasn't a zero. */
+@Composable
+private fun Stat(label: String, modifier: Modifier, content: @Composable () -> Unit) {
+    Column(modifier) {
+        Text(label, color = Astra.Muted, fontSize = 11.sp)
+        Spacer(Modifier.height(3.dp))
+        content()
+    }
+}
+
+/** This week as stamps: filled for every day that wasn't a zero, ringed for today. */
 @Composable
 private fun WeekSeals(d: AppData, today: LocalDate) {
-    val week = Stats.week(d, Stats.weekStart(today), today)
+    val start = Stats.weekStart(today)
+    val week = Stats.week(d, start, today)
     val letters = listOf("M", "T", "W", "T", "F", "S", "S")
-    val tilt = listOf(-5f, 4f, -2f, 3f, -4f, 2f, -3f)
-    Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+    Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         week.states.forEachIndexed { i, s ->
-            val shape = RoundedCornerShape(5.dp)
-            val base = Modifier.size(30.dp)
+            val shape = RoundedCornerShape(10.dp)
+            val base = Modifier.weight(1f).height(32.dp)
+            val isToday = start.plusDays(i.toLong()) == today
             when (s) {
                 DayState.STEP, DayState.REST -> Box(
-                    base.rotate(tilt[i]).clip(shape).background(if (s == DayState.STEP) Astra.Signal else Astra.Rest),
+                    base.clip(shape).background(if (s == DayState.STEP) Astra.Signal else Astra.Rest),
                     contentAlignment = Alignment.Center,
-                ) { Text(letters[i], color = Astra.Bg, fontSize = 13.sp, style = Score) }
+                ) { Text(letters[i], color = onFill(if (s == DayState.STEP) Astra.Signal else Astra.Rest), fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                 else -> Box(
-                    base.border(1.5.dp, if (s == DayState.FUTURE) Astra.Line else Astra.Muted.copy(alpha = 0.5f), shape),
+                    base.border(if (isToday) 1.5.dp else 1.dp, if (isToday) Astra.Signal else Astra.Line, shape),
                     contentAlignment = Alignment.Center,
-                ) { Text(letters[i], color = Astra.Line, fontSize = 12.sp) }
+                ) { Text(letters[i], color = if (isToday) Astra.Signal else Astra.Muted, fontSize = 12.sp) }
             }
         }
     }
@@ -210,6 +288,7 @@ fun DayEditor(repo: Repository, date: LocalDate, entry: DayEntry, habits: List<H
     }
 
     Column {
+      Column(Modifier.fillMaxWidth().padding(top = 12.dp).glass().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Label(if (date == appToday()) "Today's page" else "This day's page", Modifier.weight(1f))
             Text("${entry.done.size} of ${habits.size}", color = Astra.Muted, fontSize = 13.sp, style = Numbers)
@@ -223,9 +302,10 @@ fun DayEditor(repo: Repository, date: LocalDate, entry: DayEntry, habits: List<H
         }
 
         Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip(if (entry.rest) "Rest day ✓" else "Rest day", entry.rest, Astra.Rest) { repo.setRest(date, !entry.rest) }
+            GlassChip(if (entry.rest) "Rest day ✓" else "Rest day", entry.rest, Astra.Rest) { repo.setRest(date, !entry.rest) }
         }
         Hint("A planned recovery day counts as a step.", Modifier.padding(top = 4.dp))
+      }
 
         SleepCard(repo, data, date, entry)
         CaffeineCard(repo, data, date, entry)

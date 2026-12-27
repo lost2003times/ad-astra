@@ -135,7 +135,7 @@ fun HoursScreen(repo: Repository) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
         item {
             ScreenTitle("Hours", "${h.yearGoal} hours of study in a year") {
-                IconButton(onClick = { goals = true }) { Icon(Icons.Filled.Edit, "Goals", tint = Astra.Muted) }
+                GlassCircle(Icons.Filled.Edit, "Goals") { goals = true }
             }
         }
         if (unlocks != null && hiddenFrom != null) item {
@@ -189,13 +189,13 @@ private fun readUsage(ctx: android.content.Context, d: AppData): Pair<UsageRepor
 /** Advice as a card with a colored edge, like a margin note. */
 @Composable
 private fun AdviceCard(title: String, lines: List<String>, edge: Color) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = 10.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min)
-            .clip(RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp, topStart = 4.dp, bottomStart = 4.dp)).background(Astra.Surface),
-    ) {
-        Box(Modifier.width(3.dp).fillMaxHeight().background(edge))
-        Column(Modifier.padding(14.dp)) {
-            Label(title)
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp).glass()) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(edge))
+                Spacer(Modifier.width(8.dp))
+                Label(title)
+            }
             Spacer(Modifier.height(4.dp))
             lines.forEach { Text(it, color = Astra.Text, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.padding(vertical = 4.dp)) }
         }
@@ -216,7 +216,7 @@ private fun YearBlock(h: HoursSummary, hidden: Boolean) {
     val startFmt = DateTimeFormatter.ofPattern("EEEE d MMM")
     Section("The year", trailing = if (h.daysUntilStart > 0) "starts ${h.yearStart.format(startFmt)}" else "day ${h.dayOfYear} of ${h.dayOfYear + h.daysLeft}") {
         if (h.daysUntilStart > 0) {
-            Text("0 / ${h.yearGoal} h", color = Astra.Text, fontSize = 40.sp, style = Score)
+            Text("0 / ${h.yearGoal} h", color = Astra.Text, fontSize = 40.sp, style = Big)
             Text(
                 "The year starts ${h.yearStart.format(startFmt)}, in ${h.daysUntilStart} ${if (h.daysUntilStart == 1) "day" else "days"}. It runs to ${h.yearEnd.format(fmt)}.",
                 color = Astra.Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp),
@@ -224,7 +224,7 @@ private fun YearBlock(h: HoursSummary, hidden: Boolean) {
             return@Section
         }
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(String.format("%.1f", h.yearStudy), color = Astra.Text, fontSize = 56.sp, lineHeight = 56.sp, style = Score)
+            Text(String.format("%.1f", h.yearStudy), color = Astra.Text, fontSize = 56.sp, lineHeight = 56.sp, style = Big)
             Text(" / ${h.yearGoal} h", color = Astra.Muted, fontSize = 18.sp, modifier = Modifier.padding(bottom = 8.dp))
         }
         Box(Modifier.fillMaxWidth().height(14.dp)) {

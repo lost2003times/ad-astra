@@ -1,5 +1,7 @@
 package com.adastra.app.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -48,7 +50,7 @@ fun WordsScreen(repo: Repository) {
             Row(Modifier.padding(top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = newText, onValueChange = { newText = it },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp),
                     placeholder = { Text("Add a line", color = Astra.Muted) },
                     colors = fieldColors(),
                 )
@@ -56,15 +58,15 @@ fun WordsScreen(repo: Repository) {
                 Button(
                     onClick = { repo.addWord(newText.trim(), null); newText = "" },
                     enabled = newText.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Astra.Ink),
+                    colors = ButtonDefaults.buttonColors(containerColor = Astra.Signal, contentColor = onFill(Astra.Signal)),
+                    shape = RoundedCornerShape(50),
                 ) { Text("Add") }
             }
         }
         items(data.words.reversed(), key = { it.id }) { w ->
-            HorizontalDivider(color = Astra.Line)
-            Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.Top) {
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp).glass().padding(start = 18.dp, top = 14.dp, bottom = 14.dp, end = 4.dp), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
-                    Text(w.text, color = Astra.Text, fontFamily = Serif, fontSize = 18.sp, lineHeight = 26.sp)
+                    Text("“" + w.text + "”", color = Astra.Text, fontFamily = Serif, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontSize = 18.sp, lineHeight = 26.sp)
                     w.fromDate?.let {
                         Hint(
                             "From your note on " + LocalDate.parse(it).format(DateTimeFormatter.ofPattern("d MMM yyyy")),

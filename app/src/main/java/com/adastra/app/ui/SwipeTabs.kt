@@ -128,13 +128,8 @@ fun Modifier.handOffToPager(): Modifier {
  */
 @Composable
 fun StretchTabBar(state: PagerState, items: List<Pair<String, ImageVector>>, onSelect: (Int) -> Unit) {
-    Column(
-        Modifier
-            .background(Brush.verticalGradient(listOf(Astra.Bg.copy(alpha = 0.55f), Astra.Bg.copy(alpha = 0.85f))))
-            .background(GlassSheen),
-    ) {
-        HorizontalDivider(color = Astra.Line)
-        BoxWithConstraints(Modifier.fillMaxWidth().navigationBarsPadding().height(72.dp)) {
+    Column(Modifier.navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 8.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().glass(RoundedCornerShape(30.dp)).background(Astra.Bg.copy(alpha = 0.35f)).height(66.dp)) {
             val slot = maxWidth / items.size
             val pos = state.currentPage + state.currentPageOffsetFraction
             val base = floor(pos)
@@ -144,7 +139,7 @@ fun StretchTabBar(state: PagerState, items: List<Pair<String, ImageVector>>, onS
             val right = base + 1f + (2 * f - f * f)
             val pad = 10.dp
             val pill = Modifier
-                .offset(x = slot * left + pad, y = 10.dp)
+                .offset(x = slot * left + pad, y = 7.dp)
                 .width(slot * (right - left) - pad * 2)
                 .height(30.dp)
                 .clip(RoundedCornerShape(15.dp))
@@ -160,12 +155,12 @@ fun StretchTabBar(state: PagerState, items: List<Pair<String, ImageVector>>, onS
                             .clickable(remember { MutableInteractionSource() }, indication = null) { onSelect(i) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Spacer(Modifier.height(13.dp))
+                        Spacer(Modifier.height(10.dp))
                         Icon(
                             icon, label, tint = tint,
                             modifier = Modifier.size(24.dp).graphicsLayer { val s = 1f + 0.08f * near; scaleX = s; scaleY = s },
                         )
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(8.dp))
                         Text(label, color = tint, fontSize = 12.sp, maxLines = 1)
                     }
                 }

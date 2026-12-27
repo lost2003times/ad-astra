@@ -2,6 +2,7 @@ package com.adastra.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -44,11 +45,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * The app's colours, taken from the chosen [AppTheme]. Reading them in a composable redraws it
- * when the theme changes in Setup.
+ * The app's colours, from the Low orbit [AppTheme].
  */
 object Astra {
-    var theme by mutableStateOf(Themes.all[0])
+    val theme = Themes.orbit
     val Bg get() = theme.bg0
     val Bg1 get() = theme.bg1
     /** Opaque panel, for dialogs and sheets that must hide what is under them. */
@@ -77,7 +77,7 @@ val GlassSheen = Brush.verticalGradient(listOf(Color(0x14FFFFFF), Color(0x05FFFF
 val GlassEdge: Brush get() = Astra.theme.edge
 
 /** Frosted dark glass: translucent navy fill, sheen and a gradient edge. */
-fun Modifier.glass(shape: Shape = RoundedCornerShape(20.dp)): Modifier = this
+fun Modifier.glass(shape: Shape = RoundedCornerShape(24.dp)): Modifier = this
     .clip(shape)
     .background(Astra.Glass)
     .background(GlassSheen)
@@ -86,10 +86,12 @@ fun Modifier.glass(shape: Shape = RoundedCornerShape(20.dp)): Modifier = this
 /** The uneven, hand-pulled edge of a brush stroke. */
 val BrushShape = RoundedCornerShape(topStart = 7.dp, topEnd = 2.dp, bottomEnd = 9.dp, bottomStart = 3.dp)
 
-/** Serif for words (ink on paper), heavy sans for the scoreboard numbers. */
-val Hand = FontFamily.Serif
-val Serif = Hand
+/** Clean sans for the interface; serif only for quotes. Big numbers are drawn light, like instruments. */
+val Hand = FontFamily.SansSerif
+val Serif = FontFamily.Serif
 val Numbers = TextStyle(fontFamily = FontFamily.SansSerif, fontFeatureSettings = "tnum")
+/** Big instrument numbers: light and tight. */
+val Big = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Light, fontFeatureSettings = "tnum", letterSpacing = (-1.5).sp)
 val Score = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum")
 
 /** Small spaced capitals used as labels ("THURSDAY · 27 NOV"). */
@@ -102,12 +104,59 @@ fun Label(text: String, modifier: Modifier = Modifier, color: Color = Astra.Mute
 fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
     Column(modifier.fillMaxWidth().padding(top = 10.dp).glass().padding(16.dp), content = content)
 
-/** A brush-stroke progress bar. */
+/** A thin instrument-style progress line. */
 @Composable
 fun BrushBar(frac: Float, color: Color, modifier: Modifier = Modifier, height: Dp = 9.dp) {
-    Box(modifier.fillMaxWidth().height(height).clip(BrushShape).background(Astra.Empty)) {
-        if (frac > 0f) Box(Modifier.fillMaxWidth(frac.coerceIn(0.02f, 1f)).height(height).clip(BrushShape).background(color))
+    val h = (height * 0.45f).coerceAtLeast(3.dp)
+    val shape = RoundedCornerShape(50)
+    Box(modifier.fillMaxWidth().height(h).clip(shape).background(Color.White.copy(alpha = 0.14f))) {
+        if (frac > 0f) Box(Modifier.fillMaxWidth(frac.coerceIn(0.02f, 1f)).height(h).clip(shape).background(color))
     }
+}
+
+/** A big, light number with a small unit after it, like a flight instrument ("76 days"). */
+@Composable
+fun BigNumber(value: String, unit: String? = null, color: Color = Astra.Text, size: Int = 84) {
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(value, color = color, fontSize = size.sp, lineHeight = size.sp, fontWeight = FontWeight.Light, letterSpacing = (-2).sp, style = Numbers)
+        if (unit != null) Text(
+            unit, color = Astra.Muted, fontSize = (size * 0.3f).sp, fontWeight = FontWeight.Normal,
+            modifier = Modifier.padding(start = 4.dp, bottom = (size * 0.12f).dp),
+        )
+    }
+}
+
+/** A round glass button for the top bar. */
+@Composable
+fun GlassCircle(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).glass(androidx.compose.foundation.shape.CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, label, tint = Astra.Text, modifier = Modifier.size(20.dp)) }
+}
+
+/** A glass pill with a glowing status dot ("● Streak alive"). */
+@Composable
+fun StatusPill(text: String, dot: Color, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    Row(
+        modifier.glass(RoundedCornerShape(50)).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 18.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(dot))
+        Spacer(Modifier.width(9.dp))
+        Text(text, color = Astra.Text, fontSize = 14.sp, maxLines = 1)
+    }
+}
+
+/** Small round glass chip, on or off. */
+@Composable
+fun GlassChip(text: String, on: Boolean, color: Color = Astra.Ink, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Box(
+        Modifier.clip(shape).then(if (on) Modifier.background(color) else Modifier.glass(shape))
+            .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp),
+    ) { Text(text, color = if (on) onFill(color) else Astra.Text, fontSize = 14.sp) }
 }
 
 private val handType = Typography().run {
@@ -151,31 +200,29 @@ fun fieldColors() = OutlinedTextFieldDefaults.colors(
 
 @Composable
 fun ScreenTitle(title: String, subtitle: String?, actions: @Composable RowScope.() -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 14.dp), verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = Astra.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            if (subtitle != null) Text(subtitle, color = Astra.Muted, fontSize = 14.sp)
+            Text(title, color = Astra.Text, fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.Light, letterSpacing = (-1).sp)
+            if (subtitle != null) Text(subtitle, color = Astra.Muted, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 2.dp))
         }
-        actions()
+        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
     }
 }
 
-/** A titled block separated by a hairline, not a card. */
+/** A titled glass panel. */
 @Composable
 fun Section(
     title: String,
     trailing: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        HorizontalDivider(color = Astra.Line)
-        Row(Modifier.padding(top = 18.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, color = Astra.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp).glass().padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = Astra.Text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.weight(1f))
             if (trailing != null) Text(trailing, color = Astra.Muted, fontSize = 14.sp, style = Numbers)
         }
         content()
-        Spacer(Modifier.height(10.dp))
     }
 }
 
@@ -186,7 +233,7 @@ fun Hint(text: String, modifier: Modifier = Modifier) =
 /** The notebook's filled square. */
 @Composable
 fun CheckSquare(on: Boolean, size: Dp = 22.dp, fill: Color = Astra.Ink) {
-    val shape = RoundedCornerShape(4.dp)
+    val shape = RoundedCornerShape(size * 0.3f)
     Box(
         Modifier
             .size(size)
@@ -202,7 +249,7 @@ fun CheckSquare(on: Boolean, size: Dp = 22.dp, fill: Color = Astra.Ink) {
 @Composable
 fun Point(text: String, marker: Color = Astra.Ink) {
     Row(Modifier.padding(vertical = 5.dp)) {
-        Box(Modifier.padding(top = 7.dp).size(6.dp).background(marker))
+        Box(Modifier.padding(top = 7.dp).size(6.dp).clip(androidx.compose.foundation.shape.CircleShape).background(marker))
         Spacer(Modifier.width(12.dp))
         Text(text, color = Astra.Text, fontSize = 15.sp, lineHeight = 21.sp)
     }

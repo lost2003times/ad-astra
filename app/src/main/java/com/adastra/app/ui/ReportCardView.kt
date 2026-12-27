@@ -73,7 +73,7 @@ fun ReportCardView(r: ReportCard) {
 @Composable
 fun LastWeekLink(r: ReportCard, onOpen: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).background(Astra.Surface)
+        Modifier.fillMaxWidth().padding(top = 8.dp).glass()
             .clickable(onClick = onOpen).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

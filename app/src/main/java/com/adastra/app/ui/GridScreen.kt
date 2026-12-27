@@ -84,13 +84,10 @@ fun GridScreen(repo: Repository, onOpenDay: (LocalDate) -> Unit) {
                 title = month.format(DateTimeFormatter.ofPattern("MMMM yyyy")),
                 subtitle = if (elapsed == 0) "No days logged this month" else "$nonZero of $elapsed ${if (elapsed == 1) "day" else "days"} without a zero",
             ) {
-                IconButton(onClick = { month = month.minusMonths(1) }) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous month", tint = Astra.Text)
-                }
+                GlassCircle(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous month") { month = month.minusMonths(1) }
+                Spacer(Modifier.width(8.dp))
                 val canNext = month.isBefore(YearMonth.from(today))
-                IconButton(onClick = { month = month.plusMonths(1) }, enabled = canNext) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next month", tint = if (canNext) Astra.Text else Astra.Line)
-                }
+                GlassCircle(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next month") { if (canNext) month = month.plusMonths(1) }
             }
         }
         item { SleepChart(data, days, today) }

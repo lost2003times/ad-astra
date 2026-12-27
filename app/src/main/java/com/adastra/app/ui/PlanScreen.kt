@@ -128,21 +128,31 @@ fun PlanScreen(repo: Repository) {
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 16.dp)) {
         item {
-            Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.Top) {
+            Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                GlassCircle(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous island") { shown = (shown - 1).coerceAtLeast(1) }
+                Spacer(Modifier.weight(1f))
+                if (isCurrent) StatusPill("Island $shown of ${Plan.WEEKS} · Phase ${Plan.phaseNumber(shown)}", if (shipped) Color(0xFF7CE38B) else Astra.Signal)
+                else StatusPill("Back to this week", Astra.Ink) { shown = current }
+                Spacer(Modifier.weight(1f))
+                GlassCircle(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next island") { shown = (shown + 1).coerceAtMost(Plan.WEEKS) }
+            }
+        }
+        item {
+            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp), verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
-                    Label("Island $shown of ${Plan.WEEKS} · Phase ${Plan.phaseNumber(shown)}")
+                    Text(
+                        "${week.start.format(dayMonth)} – ${week.end.format(dayMonth)} · " +
+                            (if (week.n < current) "closed ${week.end.format(weekdayDayMonth)}" else "due ${week.end.format(weekdayDayMonth)}, 11 PM"),
+                        color = Astra.Muted, fontSize = 14.sp,
+                    )
+                    BigNumber("$done", "of $total tasks")
                     Text(
                         when {
                             shipped -> "Island raised."
                             done == 0 -> "Open sea."
                             else -> "Land is rising."
                         },
-                        color = Astra.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        if (week.n < current) "Closed ${week.end.format(weekdayDayMonth)}"
-                        else "Due ${week.end.format(weekdayDayMonth)}, 11 PM",
-                        color = Astra.Muted, fontSize = 13.sp,
+                        color = Astra.Text, fontSize = 18.sp, modifier = Modifier.padding(top = 4.dp),
                     )
                 }
                 if (isCurrent) WorkPill(working) {
@@ -164,37 +174,19 @@ fun PlanScreen(repo: Repository) {
         }
         item { IslandView(week, data.planDone, shipped) }
         item {
-            Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { shown = (shown - 1).coerceAtLeast(1) }, enabled = shown > 1) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous island", tint = if (shown > 1) Astra.Text else Astra.Line)
-                }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        "${week.start.format(dayMonth)} – ${week.end.format(dayMonth)}",
-                        color = Astra.Text, fontSize = 14.sp, style = Numbers,
-                    )
-                    if (!isCurrent) Text(
-                        "Back to this week", color = Ember, fontSize = 13.sp,
-                        modifier = Modifier.clickable { shown = current }.padding(top = 2.dp),
-                    )
-                }
-                IconButton(onClick = { shown = (shown + 1).coerceAtMost(Plan.WEEKS) }, enabled = shown < Plan.WEEKS) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next island", tint = if (shown < Plan.WEEKS) Astra.Text else Astra.Line)
-                }
-            }
-        }
-        item {
-            Column(Modifier.padding(horizontal = 20.dp)) {
+            Column(Modifier.padding(horizontal = 18.dp)) {
+              Card {
                 Text(
                     coachLine(data, week, done, total, owed.size, today, current),
                     color = if (isCurrent && (owed.isNotEmpty() || (done == total && !shipped))) Ember else Astra.Muted,
-                    fontSize = 14.sp, lineHeight = 20.sp,
+                    fontSize = 15.sp, lineHeight = 21.sp,
                 )
+              }
                 if (isCurrent && owed.isNotEmpty()) OwedCard(owed, repo)
             }
         }
         item {
-            Column(Modifier.padding(horizontal = 20.dp)) {
+            Column(Modifier.padding(horizontal = 18.dp)) {
                 Section(if (week.catchUp) "Catch-up week" else "Raise the island", trailing = "$done/$total") {
                     Hint(
                         if (week.catchUp) "No new topics. Clear what you owe, tidy up, then rest."
@@ -208,25 +200,25 @@ fun PlanScreen(repo: Repository) {
             }
         }
         item {
-            Column(Modifier.padding(horizontal = 20.dp)) {
+            Column(Modifier.padding(horizontal = 18.dp)) {
                 Section("Hours") { HoursBlock(data, week, current) }
             }
         }
         item {
-            Column(Modifier.padding(horizontal = 20.dp)) {
+            Column(Modifier.padding(horizontal = 18.dp)) {
                 Section("The year", trailing = "Island $current of ${Plan.WEEKS}") {
                     Archipelago(data, current, shown) { shown = it }
                 }
             }
         }
         item {
-            Column(Modifier.padding(horizontal = 20.dp)) {
+            Column(Modifier.padding(horizontal = 18.dp)) {
                 Section("When you say \"I can't\"") {
                     Plan.cant.chunked(2).forEach { pair ->
                         Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             pair.forEach { (kind, rule) ->
                                 Column(
-                                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Astra.Surface).padding(12.dp),
+                                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.06f)).padding(12.dp),
                                 ) {
                                     Label(kind, color = Ember)
                                     Text(rule, color = Astra.Text, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
@@ -238,17 +230,17 @@ fun PlanScreen(repo: Repository) {
             }
         }
         item {
-            Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp)) {
-                HorizontalDivider(color = Astra.Line)
+            Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 12.dp).glass().padding(horizontal = 16.dp, vertical = 4.dp)) {
                 Row(
-                    Modifier.fillMaxWidth().clickable { showRules = !showRules }.padding(top = 18.dp, bottom = 10.dp),
+                    Modifier.fillMaxWidth().clickable { showRules = !showRules }.padding(top = 10.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("The rules", color = Astra.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text("The rules", color = Astra.Text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.weight(1f))
                     Text(if (showRules) "Hide" else "Show all ${Plan.rules.size}", color = Astra.Muted, fontSize = 14.sp)
                 }
                 if (showRules) Plan.rules.forEachIndexed { i, r -> Point("${i + 1}. $r") }
+                Spacer(Modifier.height(6.dp))
             }
         }
         item { Spacer(Modifier.height(16.dp)) }
@@ -424,7 +416,7 @@ private fun WorkControls(data: AppData, dnd: Boolean) {
 @Composable
 private fun SmallChip(text: String, onClick: () -> Unit) {
     Box(
-        Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).border(1.5.dp, Astra.Line, RoundedCornerShape(18.dp))
+        Modifier.height(36.dp).glass(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, color = Astra.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, style = Numbers) }
@@ -438,7 +430,7 @@ private fun WorkPill(working: Boolean, onClick: () -> Unit) {
     )
     Row(
         Modifier.padding(top = 6.dp).height(44.dp).clip(RoundedCornerShape(22.dp))
-            .then(if (working) Modifier.background(Astra.Signal) else Modifier.border(1.5.dp, Astra.Line, RoundedCornerShape(22.dp)))
+            .then(if (working) Modifier.background(Astra.Signal) else Modifier.glass(RoundedCornerShape(22.dp)))
             .clickable(onClick = onClick).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -454,7 +446,7 @@ private fun WorkPill(working: Boolean, onClick: () -> Unit) {
 // ---------------------------------------------------------------- words
 
 /** One plain sentence about where the week stands. */
-private fun coachLine(d: AppData, week: PlanWeek, done: Int, total: Int, owedCount: Int, today: LocalDate, current: Int): String {
+internal fun coachLine(d: AppData, week: PlanWeek, done: Int, total: Int, owedCount: Int, today: LocalDate, current: Int): String {
     val left = total - done
     if (week.n > current) return "Opens ${week.start.format(weekdayDayMonth)}. Getting ahead is allowed."
     if (week.n < current) return when {
@@ -522,7 +514,7 @@ private fun HoursBlock(d: AppData, week: PlanWeek, current: Int) {
     if (week.n > current) { Hint("This island hasn't opened yet."); return }
     if (!unlocked(week)) {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Astra.Surface).padding(14.dp),
+            Modifier.fillMaxWidth().glass().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Filled.Lock, null, tint = Astra.Muted, modifier = Modifier.size(22.dp))
@@ -546,9 +538,9 @@ private fun WeekHours(d: AppData, w: PlanWeek, modifier: Modifier) {
     Column(modifier) {
         Label("Island ${w.n} · closed ${w.end.format(weekdayDayMonth)}")
         Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 4.dp)) {
-            Text("${total / 60}", color = Astra.Text, fontSize = 52.sp, lineHeight = 52.sp, style = Score)
+            Text("${total / 60}", color = Astra.Text, fontSize = 52.sp, lineHeight = 52.sp, style = Big)
             Text("h ", color = Astra.Muted, fontSize = 24.sp, style = Numbers, modifier = Modifier.padding(bottom = 4.dp))
-            Text("${total % 60}", color = Astra.Text, fontSize = 52.sp, lineHeight = 52.sp, style = Score)
+            Text("${total % 60}", color = Astra.Text, fontSize = 52.sp, lineHeight = 52.sp, style = Big)
             Text("m", color = Astra.Muted, fontSize = 24.sp, style = Numbers, modifier = Modifier.padding(bottom = 4.dp))
         }
         Text(
