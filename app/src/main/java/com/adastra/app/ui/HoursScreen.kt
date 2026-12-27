@@ -81,8 +81,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
-private val StudyColor = Astra.Ink
-private val ShiftColor = Astra.Signal
+private val StudyColor get() = Astra.Ink
+private val ShiftColor get() = Astra.Signal
 
 @Composable
 fun HoursScreen(repo: Repository) {

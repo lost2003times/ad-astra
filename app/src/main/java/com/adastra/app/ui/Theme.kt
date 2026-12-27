@@ -30,6 +30,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -39,32 +43,38 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Deep navy night, frosted glass panels, ice-blue ink for "done", rose for the streak and shifts. */
+/**
+ * The app's colours, taken from the chosen [AppTheme]. Reading them in a composable redraws it
+ * when the theme changes in Setup.
+ */
 object Astra {
-    val Bg = Color(0xFF030712)
-    val Bg1 = Color(0xFF0B1220)
+    var theme by mutableStateOf(Themes.all[0])
+    val Bg get() = theme.bg0
+    val Bg1 get() = theme.bg1
     /** Opaque panel, for dialogs and sheets that must hide what is under them. */
-    val Surface = Color(0xFF0F172A)
+    val Surface get() = theme.surface
     /** See-through dark glass fill for cards over the atmosphere. */
-    val Glass = Color(0x8C0F172A)
-    val Line = Color(0x24CBD5E1)
+    val Glass get() = theme.glass
+    val Line get() = theme.line
     val Empty = Color(0x1AE2E8F0)
-    val Text = Color(0xFFE2E8F0)
-    val Muted = Color(0xFF94A3B8)
-    val Ink = Color(0xFFBFDBFE)
-    val Accent = Color(0xFF60A5FA)
-    val Violet = Color(0xFFA855F7)
-    val Signal = Color(0xFFF43F5E)
+    val Text = Color(0xFFEEF0F8)
+    val Muted get() = theme.muted
+    /** Light colour for "done", study and text accents. */
+    val Ink get() = theme.ink
+    val Accent get() = theme.ink
+    /** Second colour, for shifts and the streak. */
+    val Signal get() = theme.signal
     val Rest = Color(0xFF64748B)
 }
+
+/** Dark text on light fills, light text on dark ones. */
+fun onFill(fill: Color): Color = if (fill.luminance() > 0.4f) Color(0xFF06070D) else Color(0xFFEEF0F8)
 
 /** Glass sheen: a faint white wash that is brighter at the top edge. */
 val GlassSheen = Brush.verticalGradient(listOf(Color(0x14FFFFFF), Color(0x05FFFFFF)))
 
-/** The glowing hairline round a glass panel: slate, then blue, then violet. */
-val GlassEdge = Brush.linearGradient(
-    0f to Color(0x47CBD5E1), 0.45f to Color(0x5C60A5FA), 0.7f to Color(0x4DA855F7), 1f to Color(0x2E94A3B8),
-)
+/** The glowing hairline round a glass panel, in the theme's colours. */
+val GlassEdge: Brush get() = Astra.theme.edge
 
 /** Frosted dark glass: translucent navy fill, sheen and a gradient edge. */
 fun Modifier.glass(shape: Shape = RoundedCornerShape(20.dp)): Modifier = this
@@ -120,7 +130,7 @@ private val handType = Typography().run {
     )
 }
 
-private val scheme = darkColorScheme(
+private fun scheme() = darkColorScheme(
     primary = Astra.Ink, onPrimary = Astra.Bg,
     secondary = Astra.Signal, onSecondary = Astra.Text,
     background = Astra.Bg, onBackground = Astra.Text,
@@ -132,7 +142,7 @@ private val scheme = darkColorScheme(
 
 @Composable
 fun AstraTheme(content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = scheme, typography = handType, content = content)
+    MaterialTheme(colorScheme = scheme(), typography = handType, content = content)
 
 @Composable
 fun fieldColors() = OutlinedTextFieldDefaults.colors(
@@ -184,7 +194,7 @@ fun CheckSquare(on: Boolean, size: Dp = 22.dp, fill: Color = Astra.Ink) {
             .then(if (on) Modifier.background(fill) else Modifier.border(1.5.dp, Astra.Line, shape)),
         contentAlignment = Alignment.Center,
     ) {
-        if (on) Icon(Icons.Filled.Check, null, Modifier.size(size * 0.72f), tint = if (fill == Astra.Signal || fill == Astra.Rest) Astra.Text else Astra.Bg)
+        if (on) Icon(Icons.Filled.Check, null, Modifier.size(size * 0.72f), tint = onFill(fill))
     }
 }
 

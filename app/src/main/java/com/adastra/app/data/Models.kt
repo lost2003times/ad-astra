@@ -51,6 +51,7 @@ data class Settings(
     val newsHour: Int = 8,
     val newsMinute: Int = 0,
     val progressUri: String? = null,   // file (usually in Google Drive) the app keeps a progress summary in
+    val theme: String = "midnight",    // id of the look chosen in Setup (ui/Themes.kt)
 )
 
 /** A block of logged time: "study" or "shift". */

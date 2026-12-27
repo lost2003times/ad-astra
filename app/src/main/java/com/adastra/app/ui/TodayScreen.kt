@@ -312,7 +312,7 @@ private fun BookCell(on: Boolean, hours: Float?, fill: Color, rest: Boolean, big
             ),
             contentAlignment = Alignment.Center,
         ) {
-            val ink = if (fill == Astra.Signal) Astra.Text else Astra.Bg
+            val ink = onFill(fill)
             when {
                 hours != null -> Text(fmtNum(hours), color = ink, fontSize = if (big) 13.sp else 10.sp, style = Score)
                 on -> Text("✓", color = ink, fontSize = if (big) 16.sp else 11.sp, style = Score)

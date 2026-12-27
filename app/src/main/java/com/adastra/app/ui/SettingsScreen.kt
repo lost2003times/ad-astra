@@ -15,7 +15,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.Edit
@@ -83,6 +88,11 @@ fun SettingsScreen(repo: Repository) {
                     onValueChange = { v -> name = v; repo.updateSettings { it.copy(name = v.trim()) } },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(),
                 )
+            }
+        }
+        item {
+            Section("Theme", trailing = Astra.theme.name) {
+                ThemePicker(Astra.theme.id) { id -> repo.updateSettings { it.copy(theme = id) } }
             }
         }
         item {
@@ -254,5 +264,52 @@ fun SettingsScreen(repo: Repository) {
             confirmButton = { TextButton(onClick = { repo.setArchived(h.id, true); hiding = null }) { Text("Hide") } },
             dismissButton = { TextButton(onClick = { hiding = null }) { Text("Keep") } },
         )
+    }
+}
+
+/** Two columns of theme tiles; each shows its night, its light and its ink. */
+@Composable
+private fun ThemePicker(selected: String, onPick: (String) -> Unit) {
+    androidx.compose.foundation.layout.Column {
+        Themes.all.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                pair.forEachIndexed { i, th ->
+                    if (i == 1) Spacer(Modifier.padding(start = 10.dp))
+                    ThemeTile(th, th.id == selected, Modifier.weight(1f)) { onPick(th.id) }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeTile(th: AppTheme, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    val glow = androidx.compose.ui.graphics.Brush.linearGradient(
+        0f to th.bg0, 0.45f to th.bg0, 0.7f to th.light[0].copy(alpha = 0.85f), 0.85f to th.light[1].copy(alpha = 0.8f), 1f to th.light[2].copy(alpha = 0.7f),
+    )
+    androidx.compose.foundation.layout.Box(
+        modifier
+            .height(92.dp)
+            .clip(shape)
+            .background(glow)
+            .border(if (on) 2.dp else 1.dp, if (on) th.ink else th.ink.copy(alpha = 0.25f), shape)
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+    ) {
+        androidx.compose.foundation.layout.Column {
+            Text(th.name, color = Astra.Text, fontSize = 14.sp, maxLines = 2, lineHeight = 17.sp)
+            Spacer(Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                listOf(th.ink, th.signal).forEach { c ->
+                    androidx.compose.foundation.layout.Box(
+                        Modifier.padding(end = 6.dp).size(14.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c),
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                if (on) Icon(Icons.Filled.Check, "Chosen", tint = th.ink, modifier = Modifier.size(18.dp))
+            }
+        }
     }
 }
