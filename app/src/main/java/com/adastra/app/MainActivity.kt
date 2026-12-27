@@ -128,6 +128,7 @@ fun AppRoot(repo: Repository, news: NewsRepository, requestedTab: String?, onTab
     }
 
     Box(Modifier.fillMaxSize().background(Astra.Bg)) {
+        com.adastra.app.ui.AtmosphereBackground()
         Scaffold(
             containerColor = Color.Transparent,
             bottomBar = {

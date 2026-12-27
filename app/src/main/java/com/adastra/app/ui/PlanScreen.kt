@@ -91,9 +91,9 @@ private val Gold = Color(0xFFF4E3B0)
 private val GoldDeep = Color(0xFFE2C77F)
 private val GoldLine = Color(0xFFC9A85A)
 private val Ember = Color(0xFFD4463C)          // seal red that reads on black (text, rings)
-private val SeaDot = Color(0xFF211D18)
-private val Ghost = Color(0xFF2A2520)
-private val Harbour = Color(0xFF3E474D)
+private val SeaDot = Color(0xFF1A2338)
+private val Ghost = Color(0xFF1E293B)
+private val Harbour = Color(0xFF475569)
 
 /**
  * The AppSec plan as islands. Each week is an island: every task you finish raises its share of

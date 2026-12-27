@@ -27,7 +27,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -37,18 +39,39 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Black page, parchment ink for "done", seal red for the streak and shifts. */
+/** Deep navy night, frosted glass panels, ice-blue ink for "done", rose for the streak and shifts. */
 object Astra {
-    val Bg = Color(0xFF0B0A09)
-    val Surface = Color(0xFF171512)
-    val Line = Color(0xFF2B2620)
-    val Empty = Color(0xFF26221D)
-    val Text = Color(0xFFEDE3CF)
-    val Muted = Color(0xFF8C826F)
-    val Ink = Color(0xFFEDE3CF)
-    val Signal = Color(0xFFB3261E)
-    val Rest = Color(0xFF5E6B73)
+    val Bg = Color(0xFF030712)
+    val Bg1 = Color(0xFF0B1220)
+    /** Opaque panel, for dialogs and sheets that must hide what is under them. */
+    val Surface = Color(0xFF0F172A)
+    /** See-through dark glass fill for cards over the atmosphere. */
+    val Glass = Color(0x8C0F172A)
+    val Line = Color(0x24CBD5E1)
+    val Empty = Color(0x1AE2E8F0)
+    val Text = Color(0xFFE2E8F0)
+    val Muted = Color(0xFF94A3B8)
+    val Ink = Color(0xFFBFDBFE)
+    val Accent = Color(0xFF60A5FA)
+    val Violet = Color(0xFFA855F7)
+    val Signal = Color(0xFFF43F5E)
+    val Rest = Color(0xFF64748B)
 }
+
+/** Glass sheen: a faint white wash that is brighter at the top edge. */
+val GlassSheen = Brush.verticalGradient(listOf(Color(0x14FFFFFF), Color(0x05FFFFFF)))
+
+/** The glowing hairline round a glass panel: slate, then blue, then violet. */
+val GlassEdge = Brush.linearGradient(
+    0f to Color(0x47CBD5E1), 0.45f to Color(0x5C60A5FA), 0.7f to Color(0x4DA855F7), 1f to Color(0x2E94A3B8),
+)
+
+/** Frosted dark glass: translucent navy fill, sheen and a gradient edge. */
+fun Modifier.glass(shape: Shape = RoundedCornerShape(20.dp)): Modifier = this
+    .clip(shape)
+    .background(Astra.Glass)
+    .background(GlassSheen)
+    .border(1.dp, GlassEdge, shape)
 
 /** The uneven, hand-pulled edge of a brush stroke. */
 val BrushShape = RoundedCornerShape(topStart = 7.dp, topEnd = 2.dp, bottomEnd = 9.dp, bottomStart = 3.dp)
@@ -64,10 +87,10 @@ val Score = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight
 fun Label(text: String, modifier: Modifier = Modifier, color: Color = Astra.Muted) =
     Text(text.uppercase(), modifier, color = color, fontSize = 11.sp, letterSpacing = 2.sp, fontFamily = FontFamily.SansSerif)
 
-/** A rounded dark card, the scoreboard's building block. */
+/** A frosted glass card, the scoreboard's building block. */
 @Composable
 fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
-    Column(modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(14.dp)).background(Astra.Surface).padding(14.dp), content = content)
+    Column(modifier.fillMaxWidth().padding(top = 10.dp).glass().padding(16.dp), content = content)
 
 /** A brush-stroke progress bar. */
 @Composable
@@ -113,7 +136,7 @@ fun AstraTheme(content: @Composable () -> Unit) =
 
 @Composable
 fun fieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = Astra.Ink, unfocusedBorderColor = Astra.Line, cursorColor = Astra.Ink,
+    focusedBorderColor = Astra.Accent, unfocusedBorderColor = Astra.Line, cursorColor = Astra.Ink,
 )
 
 @Composable

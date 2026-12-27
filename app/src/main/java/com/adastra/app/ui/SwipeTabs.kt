@@ -34,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -126,7 +128,11 @@ fun Modifier.handOffToPager(): Modifier {
  */
 @Composable
 fun StretchTabBar(state: PagerState, items: List<Pair<String, ImageVector>>, onSelect: (Int) -> Unit) {
-    Column(Modifier.background(Astra.Bg)) {
+    Column(
+        Modifier
+            .background(Brush.verticalGradient(listOf(Astra.Bg.copy(alpha = 0.55f), Astra.Bg.copy(alpha = 0.85f))))
+            .background(GlassSheen),
+    ) {
         HorizontalDivider(color = Astra.Line)
         BoxWithConstraints(Modifier.fillMaxWidth().navigationBarsPadding().height(72.dp)) {
             val slot = maxWidth / items.size
@@ -142,7 +148,8 @@ fun StretchTabBar(state: PagerState, items: List<Pair<String, ImageVector>>, onS
                 .width(slot * (right - left) - pad * 2)
                 .height(30.dp)
                 .clip(RoundedCornerShape(15.dp))
-                .background(Astra.Surface)
+                .background(Astra.Accent.copy(alpha = 0.16f))
+                .border(1.dp, GlassEdge, RoundedCornerShape(15.dp))
             Box(pill)
             Row(Modifier.fillMaxSize()) {
                 items.forEachIndexed { i, (label, icon) ->
