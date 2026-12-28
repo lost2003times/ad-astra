@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.asImageBitmap
 import java.time.ZonedDateTime
 import kotlin.math.PI
 import kotlin.math.asin
@@ -100,7 +101,77 @@ fun AtmosphereBackground(modifier: Modifier = Modifier, still: Boolean = false) 
 }
 
 /** Everything in the real sky at one moment. */
-class SkyNow(val sun: Sun, val moon: Sky.Moon, val stars: FloatArray, val shower: Triple<Sky.Shower, Float, Sky.Body>?) {
+class SkyNow(
+    val sun: Sun, val moon: Sky.Moon, val stars: FloatArray, val shower: Triple<Sky.Shower, Float, Sky.Body>?,
+    val milky: FloatArray,
+) {
+    private var band: androidx.compose.ui.graphics.ImageBitmap? = null
+    private var bandKey = 0L
+
+    /** The Milky Way painted once (per minute and screen size) into a half-size picture, soft and textured. */
+    fun milkyWay(w: Float, hz: Float): androidx.compose.ui.graphics.ImageBitmap {
+        val key = (w.toLong() shl 20) + hz.toLong()
+        band?.let { if (bandKey == key) return it }
+        val s = 2f
+        val bw = (w / s).toInt().coerceAtLeast(1)
+        // Down past the horizon line too: the planet curves away at the sides and sky shows there.
+        val bh = (hz * 1.4f / s).toInt().coerceAtLeast(1)
+        val bmp = android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888)
+        val cv = android.graphics.Canvas(bmp)
+        val n = milky.size / 3
+        val xs = FloatArray(n) { (0.5f + (milky[it * 3 + 1] - 180f) / 150f) * bw }
+        val ys = FloatArray(n) { (hz - milky[it * 3] / 90f * 0.97f * hz) / s }
+        val br = FloatArray(n) { milky[it * 3 + 2] * smooth(-6f, 16f, milky[it * 3]) }
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            // Lighten keeps the brighter of two strokes, so joins don't bead where they overlap.
+            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.LIGHTEN)
+        }
+        fun pass(width: Float, blur: Float, color: Int, alpha: Float, rift: Boolean = false) {
+            paint.strokeWidth = width
+            paint.maskFilter = android.graphics.BlurMaskFilter(blur, android.graphics.BlurMaskFilter.Blur.NORMAL)
+            if (rift) paint.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
+            for (i in 0 until n) {
+                val j = (i + 1) % n
+                if (kotlin.math.abs(xs[j] - xs[i]) > bw * 0.35f) continue
+                if ((xs[i] < -bw * 0.3f && xs[j] < -bw * 0.3f) || (xs[i] > bw * 1.3f && xs[j] > bw * 1.3f)) continue
+                val b = (br[i] + br[j]) / 2
+                if (rift && b < 0.55f) continue
+                paint.color = color
+                paint.alpha = (255 * (alpha * b).coerceIn(0f, 1f)).toInt()
+                if (rift) cv.drawLine(xs[i] + 3f, ys[i] + 2f, xs[j] + 3f, ys[j] + 2f, paint)
+                else cv.drawLine(xs[i], ys[i], xs[j], ys[j], paint)
+            }
+        }
+        pass(150f, 60f, 0xFF8E9BE8.toInt(), 0.34f)
+        pass(70f, 26f, 0xFFC9CCF2.toInt(), 0.42f)
+        pass(24f, 9f, 0xFFF2E6EE.toInt(), 0.40f)
+        pass(9f, 5f, 0xFF000000.toInt(), 0.55f, rift = true)
+        // Its grain: a dust of faint stars thickest along the middle of the band.
+        val rnd = Random(7)
+        val dot = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        repeat(900) {
+            val i = rnd.nextInt(n)
+            val j = (i + 1) % n
+            if (kotlin.math.abs(xs[j] - xs[i]) > bw * 0.35f) return@repeat
+            val u = rnd.nextFloat()
+            val x0 = xs[i] + (xs[j] - xs[i]) * u
+            val y0 = ys[i] + (ys[j] - ys[i]) * u
+            val dx = xs[j] - xs[i]; val dy = ys[j] - ys[i]
+            val len = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+            val off = (rnd.nextFloat() + rnd.nextFloat() + rnd.nextFloat() - 1.5f) * 55f
+            val x = x0 - dy / len * off
+            val y = y0 + dx / len * off
+            if (x < 0 || y < 0 || x > bw || y > bh) return@repeat
+            val b = br[i] * (1f - kotlin.math.abs(off) / 90f)
+            dot.color = 0xFFEEF0FF.toInt()
+            dot.alpha = (255 * (0.25f + 0.55f * rnd.nextFloat()) * b).toInt().coerceIn(0, 255)
+            cv.drawCircle(x, y, 0.45f + rnd.nextFloat() * 0.6f, dot)
+        }
+        return bmp.asImageBitmap().also { band = it; bandKey = key }
+    }
+
     /**
      * The stars ready to draw, worked out once a minute: for each visible one, x as a fraction of
      * the width, height as a fraction of the sky, alpha, radius in dp, and colour (0 orange, 1 blue, 2 white).
@@ -125,7 +196,7 @@ class SkyNow(val sun: Sun, val moon: Sky.Moon, val stars: FloatArray, val shower
 }
 
 fun skyAt(t: java.time.Instant) = SkyNow(
-    sunNow(t.atZone(java.time.ZoneId.of("Europe/Dublin"))), Sky.moon(t), Sky.stars(t), Sky.shower(t),
+    sunNow(t.atZone(java.time.ZoneId.of("Europe/Dublin"))), Sky.moon(t), Sky.stars(t), Sky.shower(t), Sky.milkyWay(t),
 )
 
 private val starColors = arrayOf(Color(0xFFFFD2A8), Color(0xFFCFE0FF), Color(0xFFF0F2FF))
@@ -149,18 +220,47 @@ private fun DrawScope.drawOrbit(th: AppTheme, sec: Float, sky: SkyNow, kp: Float
 
     // Sky, over the whole frame so there is no seam where the planet curves away.
     val top = lerp(th.bg0, Color(0xFF0E2257), day)
-    val bot = lerp(lerp(th.bg1, Color(0xFF3A66C4), day), Color(0xFF5A3C78), tw * 0.5f)
-    drawRect(Brush.verticalGradient(0f to top, (hz / (h * 0.75f)) to bot, 1f to bot, endY = h * 0.75f))
+    val bot = lerp(lerp(th.bg1, Color(0xFF3A66C4), day), Color(0xFF6A4A86), tw * 0.75f)
+    // A violet wash through the middle of the sky: strong at dusk and dawn, a hint of it all night.
+    val violet = max(tw * 0.75f, night * 0.3f) * (1 - day)
+    val mid = lerp(lerp(top, bot, 0.5f), Color(0xFF3A2F72), violet)
+    val f = hz / (h * 0.75f)
+    drawRect(Brush.verticalGradient(0f to top, f * 0.6f to mid, f to bot, 1f to bot, endY = h * 0.75f))
     // The real stars, where they are over Dublin now, as seen facing south. They come out as the
     // sky darkens, the faint ones only when the moon isn't bright, and dim towards the horizon.
     val dark = 1f - smooth(-13f, -3f, e)
     if (dark > 0.01f) {
+        // The Milky Way where it really lies tonight, washed out by a bright moon as it is outside.
+        val moonUp = if (moon.pos.alt > 0) moon.lit.toFloat() else 0f
+        // Only once twilight is fully gone, as outside.
+        val mwA = (1f - smooth(-17f, -11f, e)) * (1f - 0.5f * moonUp) * (0.9f + 0.1f * sin(t * 0.7f))
+        drawImage(
+            sky.milkyWay(w, hz), dstSize = androidx.compose.ui.unit.IntSize(w.toInt(), (hz * 1.4f).toInt()),
+            alpha = mwA.coerceIn(0f, 1f), blendMode = BlendMode.Screen,
+        )
         val pts = sky.points
         var j = 0
         while (j < pts.size) {
             val c = Offset(pts[j] * w, hz - pts[j + 1] * hz)
-            val a = (pts[j + 2] * dark * (0.82f + 0.18f * sin(t * 5 + j * 0.37f))).coerceAtMost(1f)
-            drawCircle(starColors[pts[j + 4].toInt()].copy(alpha = a), pts[j + 3] * d, c)
+            val tw2 = sin(t * 5 + j * 0.37f)
+            val a = (pts[j + 2] * dark * (0.82f + 0.18f * tw2)).coerceAtMost(1f)
+            val col = starColors[pts[j + 4].toInt()]
+            val rr = pts[j + 3] * d
+            drawCircle(col.copy(alpha = a), rr, c)
+            // The brightest few glint: a soft halo and four thin rays that breathe as they twinkle.
+            if (pts[j + 3] > 1.25f) {
+                drawCircle(col.copy(alpha = a * 0.16f), rr * 3.4f, c, blendMode = BlendMode.Screen)
+                val len = rr * (6.5f + 1.5f * tw2)
+                val ray = col.copy(alpha = a * 0.75f)
+                drawLine(
+                    Brush.horizontalGradient(0f to Color.Transparent, 0.5f to ray, 1f to Color.Transparent, startX = c.x - len, endX = c.x + len),
+                    Offset(c.x - len, c.y), Offset(c.x + len, c.y), 0.9f * d, blendMode = BlendMode.Screen,
+                )
+                drawLine(
+                    Brush.verticalGradient(0f to Color.Transparent, 0.5f to ray, 1f to Color.Transparent, startY = c.y - len, endY = c.y + len),
+                    Offset(c.x, c.y - len), Offset(c.x, c.y + len), 0.9f * d, blendMode = BlendMode.Screen,
+                )
+            }
             j += 5
         }
         drawAurora(kp, dark, t, w, h)
@@ -256,9 +356,10 @@ private fun DrawScope.drawMoon(m: Sky.Moon, hz: Float, day: Float) {
     val w = size.width
     val h = size.height
     val x = w * (0.5f + (m.pos.hourAngle.toFloat() / (PI.toFloat() / 2)).coerceIn(-1.3f, 1.3f) * 0.42f)
-    val y = hz - skyHeight(alt) * clearBand(hz, h)
+    val r = 19f * density
+    // Kept a little lower than the sun's band so its bigger disc stays clear of the writing.
+    val y = hz - skyHeight(alt) * (clearBand(hz, h) - (r - 13f * density))
     val c = Offset(x, y)
-    val r = 13f * density
     val k = m.lit.toFloat()
     // Paler by day, as the real moon is against a blue sky.
     val a = (1f - day * 0.45f)
@@ -270,6 +371,14 @@ private fun DrawScope.drawMoon(m: Sky.Moon, hz: Float, day: Float) {
             center = c, radius = r * 9,
         ),
         r * 9, c, blendMode = BlendMode.Screen,
+    )
+    // A close, brighter halo, the way the moon glows through thin air.
+    drawCircle(
+        Brush.radialGradient(
+            0.45f to Color(0xFFF4F1FF).copy(alpha = 0.30f * a * (1 - day * 0.7f) * (0.4f + 0.6f * k)),
+            1f to Color.Transparent, center = c, radius = r * 2.6f,
+        ),
+        r * 2.6f, c, blendMode = BlendMode.Screen,
     )
     // The dark part, just visible.
     drawCircle(Color(0xFF9AA3C8).copy(alpha = 0.16f * a * (1 - day)), r, c)

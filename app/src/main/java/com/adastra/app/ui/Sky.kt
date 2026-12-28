@@ -101,6 +101,29 @@ object Sky {
         return out
     }
 
+    /**
+     * The Milky Way: points along the galactic plane every 4 degrees, as triples of altitude,
+     * azimuth and brightness (brightest toward the centre in Sagittarius and through Cygnus,
+     * faintest toward Auriga, opposite the centre).
+     */
+    fun milkyWay(t: Instant = Instant.now()): FloatArray {
+        val f = frame(t)
+        val raP = rad(192.85948); val decP = rad(27.12825); val lN = 122.93192
+        val out = FloatArray(90 * 3)
+        for (i in 0 until 90) {
+            val l = i * 4.0
+            val dl = rad(lN - l)
+            val dec = asin(cos(decP) * cos(dl))
+            val ra = deg(raP + atan2(sin(dl), -sin(decP) * cos(dl)))
+            val b = horizon(f, norm(ra), dec)
+            val c = cos(rad(l) / 2)
+            val cyg = kotlin.math.exp(-((l - 75) / 30).let { it * it })
+            out[i * 3] = b.alt.toFloat(); out[i * 3 + 1] = b.az.toFloat()
+            out[i * 3 + 2] = (0.35 + 0.65 * c * c + 0.35 * cyg).coerceAtMost(1.0).toFloat()
+        }
+        return out
+    }
+
     /** A meteor shower: its peak (month, day), how long it runs either side, its rate, and where its meteors come from. */
     class Shower(val name: String, val month: Int, val day: Int, val before: Int, val after: Int, val zhr: Int, val raH: Double, val dec: Double)
 
