@@ -144,7 +144,7 @@ fun StretchTabBar(state: PagerState, items: List<Pair<String, ImageVector>>, onS
     val shape = RoundedCornerShape(32.dp)
     Column(Modifier.navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 8.dp)) {
         BoxWithConstraints(
-            Modifier.fillMaxWidth().height(68.dp)
+            Modifier.fillMaxWidth().height(74.dp)
                 .shadow(18.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
                 .glass(shape).background(Astra.Bg.copy(alpha = 0.40f))
                 // A thin rim of light along the top edge, like the lip of a glass.
@@ -165,22 +165,13 @@ fun StretchTabBar(state: PagerState, items: List<Pair<String, ImageVector>>, onS
             val right = base + 1f + (2 * f - f * f)
             val pad = 4.dp
             val lens = RoundedCornerShape(24.dp)
-            // The active tab sits in a lens of brighter glass that stretches as you swipe.
+            // Under the active tab, a small glowing amber dot that stretches as you swipe.
+            val dotW = 5.dp + slot * ((right - left) - 1f) * 0.5f
             Box(
                 Modifier
-                    .offset(x = slot * left + pad, y = 6.dp)
-                    .width(slot * (right - left) - pad * 2)
-                    .height(56.dp)
-                    .clip(lens)
-                    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.04f))))
-                    .border(1.dp, GlassEdge, lens),
-            )
-            // Under it, a small amber light.
-            Box(
-                Modifier
-                    .offset(x = slot * ((left + right) / 2f) - 9.dp, y = 58.dp)
-                    .size(18.dp, 3.dp)
-                    .shadow(6.dp, CircleShape, ambientColor = Astra.Signal, spotColor = Astra.Signal)
+                    .offset(x = slot * ((left + right) / 2f) - dotW / 2, y = 62.dp)
+                    .size(dotW, 5.dp)
+                    .bloom(Astra.Signal.copy(alpha = 0.8f), radius = 4.dp)
                     .clip(CircleShape)
                     .background(Astra.Signal),
             )
@@ -196,7 +187,7 @@ fun StretchTabBar(state: PagerState, items: List<Pair<String, ImageVector>>, onS
                             },
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(13.dp))
                         Icon(
                             icon, label, tint = tint,
                             modifier = Modifier.size(23.dp).graphicsLayer { val s = 1f + 0.1f * near; scaleX = s; scaleY = s },

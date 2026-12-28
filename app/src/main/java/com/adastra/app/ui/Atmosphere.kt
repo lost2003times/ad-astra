@@ -288,8 +288,8 @@ private fun DrawScope.drawOrbit(th: AppTheme, sec: Float, sky: SkyNow, kp: Float
             Brush.radialGradient(
                 0f to warm.copy(alpha = glow.coerceAtMost(1f)),
                 0.18f to Color(0xFFFF966E).copy(alpha = glow * 0.55f * (1 - day * 0.6f)),
-                0.45f to Color(0xFFD26EAA).copy(alpha = glow * 0.22f * (1 - day)),
-                1f to Color.Transparent, center = Offset(sx, hz), radius = w * (0.55f + 0.35f * day),
+                0.45f to Color(0xFFD26EAA).copy(alpha = glow * 0.26f * (1 - day)),
+                1f to Color.Transparent, center = Offset(sx, hz), radius = w * (0.55f + 0.35f * day + 0.25f * tw),
             ),
             blendMode = BlendMode.Screen,
         )

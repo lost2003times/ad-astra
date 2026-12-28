@@ -1,5 +1,7 @@
 package com.adastra.app.ui
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.focus.onFocusEvent
 
@@ -181,14 +183,20 @@ private fun WeekCard(d: AppData, today: LocalDate, level: com.adastra.app.data.L
     val pager = LocalTabPager.current
     val scope = rememberCoroutineScope()
     Card(Modifier.clickable(enabled = pager != null) { scope.launch { pager?.animateScrollToPage(Tab.Plan.ordinal) } }) {
-        Row(verticalAlignment = Alignment.Bottom) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text("MON", color = Astra.Text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-            Text("Island $current of ${com.adastra.app.data.Plan.WEEKS}", color = Astra.Muted, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f).padding(bottom = 6.dp))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Text(
+                    "\uD83C\uDFDD\uFE0F  Island $current of ${com.adastra.app.data.Plan.WEEKS}", color = Astra.Text.copy(alpha = 0.85f), fontSize = 12.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.07f))
+                        .border(1.dp, Color.White.copy(alpha = 0.13f), RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 5.dp),
+                )
+            }
             Text("SUN", color = Astra.Text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
         }
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 10.dp).height(18.dp), contentAlignment = Alignment.CenterStart) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 10.dp).height(24.dp), contentAlignment = Alignment.CenterStart) {
             BrushBar(frac, Astra.Signal)
-            Text("✦", color = Astra.Signal, fontSize = 17.sp, modifier = Modifier.offset(x = (maxWidth * frac.coerceIn(0f, 1f)) - 7.dp))
+            Sparkle(Astra.Signal, Modifier.offset(x = (maxWidth * frac.coerceIn(0f, 1f)) - 12.dp), size = 24.dp)
         }
         Row {
             Text("Started ${start.format(DateTimeFormatter.ofPattern("d MMM"))}", color = Astra.Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
@@ -196,16 +204,16 @@ private fun WeekCard(d: AppData, today: LocalDate, level: com.adastra.app.data.L
         }
         androidx.compose.material3.HorizontalDivider(color = Astra.Line, modifier = Modifier.padding(vertical = 14.dp))
         Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
-            Stat("Level", Modifier.weight(1f)) {
-                Text("${level.level}", color = Astra.Text, fontSize = 20.sp, style = Numbers)
-                BrushBar(level.intoLevel / level.levelSize.toFloat(), Astra.Ink, Modifier.padding(top = 6.dp, end = 12.dp), height = 6.dp)
+            Stat("Level", Modifier.weight(1f).padding(end = 12.dp), ::medal) {
+                Text("${level.level}", color = Astra.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, style = Numbers)
+                BrushBar(level.intoLevel / level.levelSize.toFloat(), Astra.Signal, Modifier.padding(top = 8.dp), height = 6.dp)
             }
             androidx.compose.material3.VerticalDivider(color = Astra.Line)
-            Stat("Study", Modifier.weight(1f).padding(start = 12.dp)) { Text("hidden", color = Astra.Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 3.dp)) }
+            Stat("Study", Modifier.weight(1f).padding(horizontal = 12.dp), ::eye) { Text("hidden", color = Astra.Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 3.dp)) }
             androidx.compose.material3.VerticalDivider(color = Astra.Line)
-            Stat("Shift", Modifier.weight(1f).padding(start = 12.dp)) {
+            Stat("Shift", Modifier.weight(1f).padding(start = 12.dp), ::timer) {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(fmtDuration(h.weekShift), color = if (h.weekShift >= h.weekShiftGoal) Astra.Signal else Astra.Text, fontSize = 17.sp, style = Numbers)
+                    Text(fmtDuration(h.weekShift), color = if (h.weekShift >= h.weekShiftGoal) Astra.Signal else Astra.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, style = Numbers)
                 }
                 Text("of ${h.weekShiftGoal} h", color = Astra.Muted, fontSize = 11.sp)
             }
@@ -215,12 +223,46 @@ private fun WeekCard(d: AppData, today: LocalDate, level: com.adastra.app.data.L
 }
 
 @Composable
-private fun Stat(label: String, modifier: Modifier, content: @Composable () -> Unit) {
+private fun Stat(label: String, modifier: Modifier, icon: androidx.compose.ui.graphics.drawscope.DrawScope.(Color) -> Unit, content: @Composable () -> Unit) {
     Column(modifier) {
-        Text(label, color = Astra.Muted, fontSize = 11.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = Astra.Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            androidx.compose.foundation.Canvas(Modifier.size(17.dp)) { icon(Astra.Muted.copy(alpha = 0.85f)) }
+        }
         Spacer(Modifier.height(3.dp))
         content()
     }
+}
+
+// Small line icons for the stat labels, drawn to fit a square.
+private fun medal(s: androidx.compose.ui.graphics.drawscope.DrawScope, c: Color) = with(s) {
+    val w = size.width
+    val st = androidx.compose.ui.graphics.drawscope.Stroke(w * 0.1f)
+    drawLine(c, Offset(w * 0.38f, w * 0.6f), Offset(w * 0.28f, w * 0.98f), w * 0.12f)
+    drawLine(c, Offset(w * 0.62f, w * 0.6f), Offset(w * 0.72f, w * 0.98f), w * 0.12f)
+    drawCircle(c, w * 0.3f, Offset(w * 0.5f, w * 0.4f))
+    drawCircle(Color(0xFF1B2036), w * 0.13f, Offset(w * 0.5f, w * 0.4f))
+    drawCircle(c, w * 0.3f, Offset(w * 0.5f, w * 0.4f), style = st)
+}
+private fun eye(s: androidx.compose.ui.graphics.drawscope.DrawScope, c: Color) = with(s) {
+    val w = size.width
+    val p = androidx.compose.ui.graphics.Path().apply {
+        moveTo(w * 0.02f, w * 0.5f)
+        quadraticTo(w * 0.5f, w * 0.0f, w * 0.98f, w * 0.5f)
+        quadraticTo(w * 0.5f, w * 1.0f, w * 0.02f, w * 0.5f)
+        close()
+    }
+    drawPath(p, c)
+    drawCircle(Color(0xFF1B2036), w * 0.2f, Offset(w * 0.5f, w * 0.5f))
+    drawCircle(c, w * 0.11f, Offset(w * 0.5f, w * 0.5f))
+}
+private fun timer(s: androidx.compose.ui.graphics.drawscope.DrawScope, c: Color) = with(s) {
+    val w = size.width
+    val o = Offset(w * 0.5f, w * 0.56f)
+    drawArc(c, -60f, 320f, false, topLeft = Offset(w * 0.1f, w * 0.16f), size = androidx.compose.ui.geometry.Size(w * 0.8f, w * 0.8f),
+        style = androidx.compose.ui.graphics.drawscope.Stroke(w * 0.1f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+    drawLine(c, o, Offset(w * 0.66f, w * 0.4f), w * 0.1f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    drawCircle(c, w * 0.07f, o)
 }
 
 /** This week as stamps: filled for every day that wasn't a zero, ringed for today. */
@@ -231,16 +273,19 @@ private fun WeekSeals(d: AppData, today: LocalDate) {
     val letters = listOf("M", "T", "W", "T", "F", "S", "S")
     Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         week.states.forEachIndexed { i, s ->
-            val shape = RoundedCornerShape(10.dp)
-            val base = Modifier.weight(1f).height(32.dp)
+            val shape = RoundedCornerShape(12.dp)
+            val base = Modifier.weight(1f).height(38.dp)
             val isToday = start.plusDays(i.toLong()) == today
             when (s) {
                 DayState.STEP, DayState.REST -> Box(
-                    base.clip(shape).background(if (s == DayState.STEP) Astra.Signal else Astra.Rest),
+                    // A done day glows: amber, lighter at the top, with a soft bloom.
+                    (if (s == DayState.STEP) base.bloom(Astra.Signal.copy(alpha = 0.5f), radius = 9.dp, corner = 12.dp) else base).clip(shape)
+                        .background(if (s == DayState.STEP) Brush.verticalGradient(listOf(Color(0xFFFFB866), Color(0xFFF08A34))) else androidx.compose.ui.graphics.SolidColor(Astra.Rest)),
                     contentAlignment = Alignment.Center,
                 ) { Text(letters[i], color = onFill(if (s == DayState.STEP) Astra.Signal else Astra.Rest), fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                 else -> Box(
-                    base.border(if (isToday) 1.5.dp else 1.dp, if (isToday) Astra.Signal else Astra.Line, shape),
+                    base.clip(shape).background(Color.White.copy(alpha = 0.05f))
+                        .border(if (isToday) 1.5.dp else 1.dp, if (isToday) Astra.Signal else Color.White.copy(alpha = 0.12f), shape),
                     contentAlignment = Alignment.Center,
                 ) { Text(letters[i], color = if (isToday) Astra.Signal else Astra.Muted, fontSize = 12.sp) }
             }

@@ -19,12 +19,13 @@ class AppTheme(
     val city: Color,
 ) {
     val surface = lerp(bg0, bg1, 0.45f)
-    val glass = bg0.copy(alpha = 0.45f)
+    /** Slate glass, a shade lighter than the night so panels read as frosted over it. */
+    val glass = lerp(bg0, Color(0xFF3A4366), 0.55f).copy(alpha = 0.55f)
     val line = ink.copy(alpha = 0.18f)
     val muted = lerp(Color(0xFF9AA0C0), ink, 0.15f)
-    val edge = Brush.linearGradient(
-        0f to ink.copy(alpha = 0.34f), 0.5f to limb.copy(alpha = 0.40f),
-        0.8f to signal.copy(alpha = 0.22f), 1f to ink.copy(alpha = 0.12f),
+    /** Lit along the top like the lip of a glass, fading down the sides. */
+    val edge = Brush.verticalGradient(
+        0f to ink.copy(alpha = 0.34f), 0.35f to ink.copy(alpha = 0.16f), 1f to ink.copy(alpha = 0.08f),
     )
 }
 

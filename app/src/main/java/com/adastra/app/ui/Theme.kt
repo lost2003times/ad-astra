@@ -39,6 +39,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -76,7 +81,44 @@ object Astra {
 fun onFill(fill: Color): Color = if (fill.luminance() > 0.4f) Color(0xFF06070D) else Color(0xFFEEF0F8)
 
 /** Glass sheen: a faint white wash that is brighter at the top edge. */
-val GlassSheen = Brush.verticalGradient(listOf(Color(0x14FFFFFF), Color(0x05FFFFFF)))
+val GlassSheen = Brush.verticalGradient(listOf(Color(0x1CFFFFFF), Color(0x06FFFFFF)))
+
+/**
+ * Bloom: a soft blurred light behind something, in its own colour, spilling past its edges.
+ * Used on the things that glow: the amber bars, the sparkle, the chosen day, the status pill.
+ */
+fun Modifier.bloom(color: Color, radius: Dp = 8.dp, corner: Dp = 999.dp, spread: Dp = 0.dp): Modifier = this.drawBehind {
+    drawIntoCanvas { c ->
+        val p = androidx.compose.ui.graphics.Paint().asFrameworkPaint().apply {
+            isAntiAlias = true
+            this.color = color.toArgb()
+            maskFilter = android.graphics.BlurMaskFilter(radius.toPx(), android.graphics.BlurMaskFilter.Blur.NORMAL)
+        }
+        val sp = spread.toPx()
+        val r = corner.toPx().coerceAtMost(size.minDimension / 2 + sp)
+        c.nativeCanvas.drawRoundRect(-sp, -sp, size.width + sp, size.height + sp, r, r, p)
+    }
+}
+
+/** A four-pointed sparkle with a warm glow round it, like a star caught in a lens. */
+@Composable
+fun Sparkle(color: Color, modifier: Modifier = Modifier, size: Dp = 22.dp) {
+    androidx.compose.foundation.Canvas(modifier.size(size)) {
+        val c = center
+        val r = this.size.minDimension / 2
+        drawCircle(Brush.radialGradient(0f to color.copy(alpha = 0.55f), 1f to Color.Transparent, center = c, radius = r * 1.6f), r * 1.6f, c)
+        val star = androidx.compose.ui.graphics.Path().apply {
+            val k = r * 0.16f
+            moveTo(c.x, c.y - r)
+            quadraticTo(c.x + k, c.y - k, c.x + r, c.y)
+            quadraticTo(c.x + k, c.y + k, c.x, c.y + r)
+            quadraticTo(c.x - k, c.y + k, c.x - r, c.y)
+            quadraticTo(c.x - k, c.y - k, c.x, c.y - r)
+            close()
+        }
+        drawPath(star, Brush.radialGradient(0f to Color(0xFFFFF8EC), 0.55f to lerp(color, Color.White, 0.5f), 1f to color, center = c, radius = r))
+    }
+}
 
 /** The glowing hairline round a glass panel, in the theme's colours. */
 val GlassEdge: Brush get() = Astra.theme.edge
@@ -112,20 +154,33 @@ fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> U
 /** A thin instrument-style progress line. */
 @Composable
 fun BrushBar(frac: Float, color: Color, modifier: Modifier = Modifier, height: Dp = 9.dp) {
-    val h = (height * 0.45f).coerceAtLeast(3.dp)
+    val h = (height * 0.62f).coerceAtLeast(4.dp)
     val shape = RoundedCornerShape(50)
-    Box(modifier.fillMaxWidth().height(h).clip(shape).background(Color.White.copy(alpha = 0.14f))) {
-        if (frac > 0f) Box(Modifier.fillMaxWidth(frac.coerceIn(0.02f, 1f)).height(h).clip(shape).background(color))
+    Box(modifier.fillMaxWidth().height(h).background(Color.White.copy(alpha = 0.10f), shape)) {
+        // The filled part glows: a lighter tip and a soft bloom of its own colour around it.
+        if (frac > 0f) Box(
+            Modifier.fillMaxWidth(frac.coerceIn(0.02f, 1f)).height(h)
+                .bloom(color.copy(alpha = 0.55f), radius = 7.dp)
+                .clip(shape)
+                .background(Brush.horizontalGradient(listOf(lerp(color, Color.Black, 0.04f), lerp(color, Color.White, 0.22f)))),
+        )
     }
 }
 
 /** A big, light number with a small unit after it, like a flight instrument ("76 days"). */
 @Composable
 fun BigNumber(value: String, unit: String? = null, color: Color = Astra.Text, size: Int = 84) {
+    // A bold serif, white fading to lavender, with a faint warm bloom behind it.
+    val plain = color == Astra.Text
+    val style = TextStyle(
+        fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontFeatureSettings = "lnum",
+        brush = if (plain) Brush.verticalGradient(listOf(Color.White, Color(0xFFD6D3EE))) else null,
+        shadow = androidx.compose.ui.graphics.Shadow((if (plain) Color(0xFFFFCFA6) else color).copy(alpha = 0.5f), blurRadius = size * 0.7f),
+    )
     Row(verticalAlignment = Alignment.Bottom) {
-        Text(value, color = color, fontSize = size.sp, lineHeight = size.sp, fontWeight = FontWeight.Light, letterSpacing = (-2).sp, style = Numbers)
+        Text(value, color = if (plain) Color.Unspecified else color, fontSize = size.sp, lineHeight = size.sp, letterSpacing = (-1).sp, style = style)
         if (unit != null) Text(
-            unit, color = Astra.Muted, fontSize = (size * 0.3f).sp, fontWeight = FontWeight.Normal,
+            unit, color = Color(0xFFB3B5D6), fontSize = (size * 0.3f).sp, fontWeight = FontWeight.Normal,
             modifier = Modifier.padding(start = 4.dp, bottom = (size * 0.12f).dp),
         )
     }
@@ -135,22 +190,29 @@ fun BigNumber(value: String, unit: String? = null, color: Color = Astra.Text, si
 @Composable
 fun GlassCircle(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(44.dp).glass(androidx.compose.foundation.shape.CircleShape).clickable(onClick = onClick),
+        Modifier.size(46.dp).glass(androidx.compose.foundation.shape.CircleShape)
+            // Frosted and lit from the top left, a little brighter than the panels.
+            .background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.03f))))
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, tint = Astra.Text, modifier = Modifier.size(20.dp)) }
+    ) { Icon(icon, label, tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.size(21.dp)) }
 }
 
 /** A glass pill with a glowing status dot ("● Streak alive"). */
 @Composable
 fun StatusPill(text: String, dot: Color, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     Row(
-        modifier.glass(RoundedCornerShape(50)).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 18.dp, vertical = 11.dp),
+        // Rimmed and haloed in the colour of its dot, so the state glows.
+        modifier.bloom(dot.copy(alpha = 0.22f), radius = 12.dp)
+            .glass(RoundedCornerShape(50))
+            .border(1.2.dp, Brush.verticalGradient(listOf(dot.copy(alpha = 0.55f), dot.copy(alpha = 0.85f))), RoundedCornerShape(50))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(dot))
+        Box(Modifier.size(9.dp).bloom(dot.copy(alpha = 0.7f), radius = 5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(dot))
         Spacer(Modifier.width(9.dp))
-        Text(text, color = Astra.Text, fontSize = 14.sp, maxLines = 1)
+        Text(text, color = Astra.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
