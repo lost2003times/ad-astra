@@ -20,7 +20,14 @@ object Walking {
         HealthPermission.getReadPermission(StepsRecord::class),
         // Without this only the 30 days before access was given can be read.
         HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY,
+        // So the sync can run every few hours with the app closed.
+        HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND,
     )
+
+    /** Whether steps can also be read while the app is closed. */
+    suspend fun background(ctx: Context): Boolean = available(ctx) &&
+        HealthConnectClient.getOrCreate(ctx).permissionController.getGrantedPermissions()
+            .contains(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND)
 
     fun available(ctx: Context) =
         HealthConnectClient.getSdkStatus(ctx) == HealthConnectClient.SDK_AVAILABLE

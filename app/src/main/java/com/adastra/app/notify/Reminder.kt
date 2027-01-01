@@ -83,6 +83,7 @@ class BootReceiver : BroadcastReceiver() {
             Reminder.schedule(context, settings)
             NewsAlarm.schedule(context, settings)
             WeeklyReport.schedule(context)
+            com.adastra.app.health.WalkAlarm.schedule(context)
         }
     }
 }

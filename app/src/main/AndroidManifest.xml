@@ -26,6 +26,7 @@
     <!-- Daily steps from Health Connect, to tick Exercise on days with enough walking -->
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
@@ -83,6 +84,10 @@
 
         <receiver
             android:name=".notify.SleepReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".health.WalkReceiver"
             android:exported="false" />
 
         <receiver

@@ -84,6 +84,7 @@ fun SettingsScreen(repo: Repository) {
     val walkScope = androidx.compose.runtime.rememberCoroutineScope()
     var walkOn by remember { mutableStateOf<Boolean?>(null) }
     var walkNote by remember { mutableStateOf<String?>(null) }
+    var walkBg by remember { mutableStateOf(true) }
     fun walkSync() = walkScope.launch {
         walkNote = "Reading steps…"
         val n = com.adastra.app.health.Walking.sync(ctx, repo)
@@ -98,9 +99,13 @@ fun SettingsScreen(repo: Repository) {
     val askWalk = rememberLauncherForActivityResult(
         androidx.health.connect.client.PermissionController.createRequestPermissionResultContract(),
     ) { granted ->
+        walkScope.launch { walkBg = com.adastra.app.health.Walking.background(ctx) }
         if (granted.isNotEmpty()) walkSync() else walkScope.launch { walkOn = com.adastra.app.health.Walking.connected(ctx) }
     }
-    androidx.compose.runtime.LaunchedEffect(Unit) { walkOn = com.adastra.app.health.Walking.connected(ctx) }
+    androidx.compose.runtime.LaunchedEffect(walkOn) {
+        walkOn = com.adastra.app.health.Walking.connected(ctx)
+        walkBg = com.adastra.app.health.Walking.background(ctx)
+    }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
         item { ScreenTitle("Setup", null) }
@@ -183,7 +188,10 @@ fun SettingsScreen(repo: Repository) {
                         }
                     }
                     Row(Modifier.padding(top = 12.dp)) {
-                        if (walkOn == true) GlassButton("Sync steps now", Modifier.weight(1f)) { walkSync() }
+                        if (walkOn == true && !walkBg) GlassButton("Let it sync while closed", Modifier.weight(1f), primary = true) {
+                            askWalk.launch(com.adastra.app.health.Walking.PERMISSIONS)
+                        }
+                        else if (walkOn == true) GlassButton("Sync steps now", Modifier.weight(1f)) { walkSync() }
                         else GlassButton("Connect Health Connect", Modifier.weight(1f), primary = true) {
                             askWalk.launch(com.adastra.app.health.Walking.PERMISSIONS)
                         }
