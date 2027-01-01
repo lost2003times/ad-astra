@@ -21,6 +21,7 @@ data class DayEntry(
     val wake: Long? = null,           // sleep tracker: woke up
     val drinks: List<Drink> = emptyList(),
     val nap: Float? = null,           // hours napped in the day (the Nap habit asks)
+    val steps: Int? = null,           // steps walked that day, from Health Connect
 ) {
     /** Night sleep plus any nap: what every sleep total and average uses. */
     val totalSleep: Float?
@@ -51,6 +52,7 @@ data class Settings(
     val newsHour: Int = 8,
     val newsMinute: Int = 0,
     val progressUri: String? = null,   // file (usually in Google Drive) the app keeps a progress summary in
+    val walkGoal: Int = 8000,          // steps in a day that count as exercise
 )
 
 /** A block of logged time: "study" or "shift". */
@@ -95,6 +97,7 @@ data class AppData(
     val workQuieted: Boolean = false,              // the work button turned Do Not Disturb on, so it turns it off
     val workPausedAt: Long? = null,                // set while work is paused because Instagram is on screen
     val workStretchFrom: Long? = null,             // start of the work since the last break, for the break length
+    val walkFilled: Set<String> = emptySet(),      // days Exercise was ticked from steps, so each is ticked only once
 )
 
 /** A break from work: work picks up again at [end]. */

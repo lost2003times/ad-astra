@@ -63,6 +63,31 @@ class Repository(private val file: File) {
         e.copy(done = if (id in e.done) e.done - id else e.done + id)
     }
 
+    /**
+     * Daily step counts from Health Connect: keeps each day's count, and ticks [habitId] once on
+     * every day that reached [goal] (a day untick by hand stays unticked). Returns days newly ticked.
+     */
+    fun applySteps(steps: Map<LocalDate, Int>, habitId: String?, goal: Int): Int {
+        var filled = 0
+        update { d ->
+            var days = d.days
+            var marked = d.walkFilled
+            for ((date, n) in steps) {
+                val key = date.toString()
+                val e = days[key] ?: DayEntry(key)
+                var ne = if (e.steps != n) e.copy(steps = n) else e
+                if (habitId != null && n >= goal && key !in marked) {
+                    if (habitId !in ne.done) filled++
+                    ne = ne.copy(done = ne.done + habitId)
+                    marked = marked + key
+                }
+                if (ne != e || key in days) days = days + (key to ne)
+            }
+            d.copy(days = days, walkFilled = marked)
+        }
+        return filled
+    }
+
     fun setRest(date: LocalDate, rest: Boolean) = updateDay(date) { it.copy(rest = rest) }
     fun setSleep(date: LocalDate, hours: Float?) = updateDay(date) { it.copy(sleep = hours) }
     fun setNote(date: LocalDate, note: String) = updateDay(date) { it.copy(note = note) }

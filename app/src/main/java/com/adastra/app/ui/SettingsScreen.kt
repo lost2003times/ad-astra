@@ -1,5 +1,7 @@
 package com.adastra.app.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import kotlinx.coroutines.launch
 import android.Manifest
 import android.app.TimePickerDialog
 import android.os.Build
@@ -78,6 +80,28 @@ fun SettingsScreen(repo: Repository) {
         exportNote = if (ok) "Written. It updates by itself from now on." else "Couldn't write to that file. Try choosing it again."
     }
 
+    // Walking: Health Connect access, and a sync that ticks Exercise on days with enough steps.
+    val walkScope = androidx.compose.runtime.rememberCoroutineScope()
+    var walkOn by remember { mutableStateOf<Boolean?>(null) }
+    var walkNote by remember { mutableStateOf<String?>(null) }
+    fun walkSync() = walkScope.launch {
+        walkNote = "Reading steps…"
+        val n = com.adastra.app.health.Walking.sync(ctx, repo)
+        walkOn = n != null
+        walkNote = when (n) {
+            null -> null
+            0 -> "Up to date. Nothing new to tick."
+            1 -> "Ticked Exercise on 1 day."
+            else -> "Ticked Exercise on $n days."
+        }
+    }
+    val askWalk = rememberLauncherForActivityResult(
+        androidx.health.connect.client.PermissionController.createRequestPermissionResultContract(),
+    ) { granted ->
+        if (granted.isNotEmpty()) walkSync() else walkScope.launch { walkOn = com.adastra.app.health.Walking.connected(ctx) }
+    }
+    androidx.compose.runtime.LaunchedEffect(Unit) { walkOn = com.adastra.app.health.Walking.connected(ctx) }
+
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
         item { ScreenTitle("Setup", null) }
         item {
@@ -136,6 +160,35 @@ fun SettingsScreen(repo: Repository) {
                             NewsAlarm.schedule(ctx, repo.data.value.settings)
                         }, s.newsHour, s.newsMinute, false).show()
                     }) { Text("Deliver at $time", color = Astra.Ink, fontSize = 15.sp) }
+                }
+            }
+        }
+        item {
+            Section("Walking") {
+                val hasHc = remember { com.adastra.app.health.Walking.available(ctx) }
+                val goal = s.walkGoal
+                if (!hasHc) {
+                    Hint("Health Connect isn't set up on this phone, so steps can't be read yet.")
+                } else {
+                    Hint(
+                        if (walkOn == true) "Steps come from Health Connect. Exercise is ticked by itself on any day you walk ${"%,d".format(goal)} steps or more."
+                        else "Read your daily steps from Health Connect (Samsung Health shares there, and your Fitbit will too) and tick Exercise on days you walked enough.",
+                    )
+                    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (g in listOf(6000, 8000, 10000, 12000)) {
+                            GlassChip("${g / 1000}k", goal == g) {
+                                repo.updateSettings { it.copy(walkGoal = g) }
+                                if (walkOn == true) walkSync()
+                            }
+                        }
+                    }
+                    Row(Modifier.padding(top = 12.dp)) {
+                        if (walkOn == true) GlassButton("Sync steps now", Modifier.weight(1f)) { walkSync() }
+                        else GlassButton("Connect Health Connect", Modifier.weight(1f), primary = true) {
+                            askWalk.launch(com.adastra.app.health.Walking.PERMISSIONS)
+                        }
+                    }
+                    walkNote?.let { Hint(it, Modifier.padding(top = 8.dp)) }
                 }
             }
         }

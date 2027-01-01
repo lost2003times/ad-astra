@@ -124,6 +124,13 @@ fun AppRoot(repo: Repository, news: NewsRepository, requestedTab: String?, onTab
     val ctx = LocalContext.current
 
     val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    // Each time the app comes to the front, pick up new steps and tick Exercise where they're enough.
+    val appCtx = androidx.compose.ui.platform.LocalContext.current
+    val walkScope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        walkScope.launch { runCatching { com.adastra.app.health.Walking.sync(appCtx, repo) } }
+        onPauseOrDispose { }
+    }
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= 33 && repo.data.value.settings.reminderOn &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
