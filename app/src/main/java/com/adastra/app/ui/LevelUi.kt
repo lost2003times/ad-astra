@@ -154,13 +154,14 @@ fun StatusDialog(s: LevelState, onClose: () -> Unit) {
                 Text("+${s.todayXp}", color = Astra.Signal, fontSize = 14.sp, style = Numbers)
             }
             Card(Modifier.padding(top = 8.dp)) {
-                if (s.todayLines.isEmpty()) Hint("Nothing yet. Every minute of study, every habit and a good night's sleep earns XP.")
+                if (s.todayLines.isEmpty()) Hint("Nothing yet. Every minute of study, every habit, your steps and a good night's sleep earn XP.")
                 s.todayLines.forEach { (what, xp) ->
                     Row(Modifier.padding(vertical = 4.dp)) {
                         Text(what, color = Astra.Text, fontSize = 14.sp, modifier = Modifier.weight(1f))
                         Text("+$xp", color = Astra.Muted, fontSize = 14.sp, style = Numbers)
                     }
                 }
+                if (s.banked) Hint("This week's study XP is saved up and lands when its hours unlock, Sunday at 11 PM.", Modifier.padding(top = 6.dp))
             }
 
             Spacer(Modifier.height(22.dp))
@@ -168,13 +169,15 @@ fun StatusDialog(s: LevelState, onClose: () -> Unit) {
             Card(Modifier.padding(top = 8.dp)) {
                 listOf(
                     "1 min of study" to "1", "1 min of shift" to "½", "Each habit" to "20", "A day without a zero" to "25",
-                    "Rest day" to "10", "Sleep 7 to 9½ h" to "30", "Memorable note" to "10",
+                    "200 steps (1,000+ a day, up to 15,000)" to "1", "Rest day" to "10",
+                    "Sleep 7 to 9½ h" to "30", "Sleep 6 to 7 or 9½ to 11 h" to "15", "Memorable note" to "10",
                 ).forEach { (a, b) ->
                     Row(Modifier.padding(vertical = 3.dp)) {
                         Text(a, color = Astra.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
                         Text("$b XP", color = Astra.Muted, fontSize = 13.sp, style = Numbers)
                     }
                 }
+                Hint("Study counts up to 12 h a day, and study plus shifts up to 16 h.", Modifier.padding(top = 6.dp))
             }
 
             Spacer(Modifier.height(22.dp))
